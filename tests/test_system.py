@@ -79,6 +79,17 @@ class Elsewhere(OwnFolders):
         self.on("mac")
         self.assertEqual(socket_path().parent, data_dir())
 
+    def test_finds_no_program_in_the_folder_it_stands_in(self):
+        (self.home / "rec-here").write_text("#!/bin/sh\n")
+        (self.home / "rec-here").chmod(0o755)
+        before = os.getcwd()
+        self.addCleanup(os.chdir, before)
+        os.chdir(self.home)
+        for name in ("linux", "mac"):
+            self.on(name)
+            self.assertIsNone(system.found("rec-here"))
+            self.assertTrue(system.found("sh"))
+
     def test_every_system_has_a_microphone(self):
         for name in ("linux", "mac", "windows"):
             self.on(name)

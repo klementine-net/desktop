@@ -152,12 +152,15 @@ def bash() -> str:
     return str(found)
 
 
+def _paths(environment: dict[str, str]) -> list[str]:
+    """Where programs are."""
+    # A Mac does not tell a program that starts with the desktop about Homebrew.
+    return [environment.get("PATH", ""), *(["/opt/homebrew/bin", "/usr/local/bin"] if NAME == "mac" else [])]
+
+
 def around_bash(environment: dict[str, str], own: Path) -> dict[str, str]:
     """What the shell has to find in its environment; `own` is the folder with her own command."""
-    paths = [environment.get("PATH", "")]
-    if NAME == "mac":  # a program that starts with the desktop is not told about Homebrew
-        paths += ["/opt/homebrew/bin", "/usr/local/bin"]
-    changed = {**environment, "PATH": os.pathsep.join([*paths, str(own)])}
+    changed = {**environment, "PATH": os.pathsep.join([*_paths(environment), str(own)])}
     if NAME == "windows":  # without these, MSYS2 forgets the PATH, the folder and where home is
         changed.update(MSYSTEM="UCRT64", MSYS2_PATH_TYPE="inherit", CHERE_INVOKING="1", HOME=str(Path.home()))
     return changed
@@ -201,5 +204,5 @@ def own_command(launcher: Path, data: Path) -> Path:
 
 
 def found(program: str) -> str | None:
-    """Where a program is, looked up the way her own commands would find it."""
-    return shutil.which(program, path=around_bash(dict(os.environ), Path()).get("PATH"))
+    """Where a program is, looked up where her own commands would find it."""
+    return shutil.which(program, path=os.pathsep.join(_paths(dict(os.environ))))

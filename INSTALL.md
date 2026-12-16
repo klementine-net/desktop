@@ -33,7 +33,7 @@ This is what she is, on any system. The doctor's codes are in brackets.
 2. She stays in front of other windows, and stands and hops where she wants to. [`place`, `frames`]
 3. She never takes the keyboard by herself. When the person calls her, they can type at once; Escape
    gives the keyboard back to where they were. [`modest`, `keyboard`, `seen`]
-4. A shortcut of the person's choice calls her from anywhere.
+4. If the person wants one, a shortcut of their choice calls her from anywhere.
 5. Her commands run in bash with the person's rights. She shows each one first. Stop ends it and
    everything it started. [`shell`, `stop`]
 6. `klementine ...` in a terminal reaches her, and nobody else on the computer can. [`door`]
@@ -71,7 +71,7 @@ needs XWayland, which most have.
 **macOS**, with [Homebrew](https://brew.sh)
 
 ```bash
-brew install gtk+3 pygobject3 sox
+brew install gtk+3 pygobject3 python@3.14 sox
 ```
 
 Then find the Python that got the bindings. Apple's own is too old:
@@ -79,6 +79,9 @@ Then find the Python that got the bindings. Apple's own is too old:
 ```bash
 for p in "$(brew --prefix)"/bin/python3.*; do "$p" -c "import gi, tomllib" 2>/dev/null && echo "$p"; done
 ```
+
+If that prints nothing, Homebrew builds the bindings for another version by now: `brew info pygobject3`
+names the Pythons it was built with. Install one of those and look again.
 
 **Windows**, with [MSYS2](https://www.msys2.org), in its **UCRT64** terminal (not the MSYS one: its
 Python cannot open windows)
@@ -171,7 +174,8 @@ A click on her does the same as the shortcut, so she is of use without one.
 ## Say how it went
 
 Tell the person in a few lines which of the eight points above are true now, which are not, and which
-you could not see. Do not call it done while one of the first six is open.
+you could not see. Do not call it done while one of the first six is open; a shortcut or a microphone
+they did not want is not open.
 
 If you corrected something, commit it here, change the table at the top to what you have really seen
 ("works on macOS 15.5"), and offer the person to send it back to the project. They decide.
