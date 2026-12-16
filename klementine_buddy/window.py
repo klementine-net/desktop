@@ -501,7 +501,7 @@ class Bubble(Gtk.Window):
         """Puts the bubble over her head, or under her feet where there is no room above. The window
         keeps its height and the card moves inside it, so nothing jumps while a text grows."""
         self._beside = (motion, area)
-        head, feet = round(motion.y - motion.size * 1.14), round(motion.y + 4)
+        head, feet = round(motion.head), round(motion.y + 4)
         self.card.set_margin_top(0)
         self.card.set_margin_bottom(0)
         high = self.card.get_preferred_height_for_width(WIDTH - 2 * MARGIN)[1] + TAIL + 2 * MARGIN

@@ -461,7 +461,7 @@ class App:
         else:
             if worked:
                 self.motion.show("proud", 1.8)
-                self.motion.bounce(2, 18)
+                self.motion.bounce(2, 10)
                 self.motion.burst("spark", 7)
             self._answered(outcome or "Done.")
             self.plugins.emit("answered", outcome)

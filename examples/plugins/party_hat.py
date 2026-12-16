@@ -18,5 +18,5 @@ def setup(her):
         ctx.set_source_rgb(1, 0.83, 0.3)
         ctx.fill()
 
-    her.draw(hat)
+    her.draw(hat, above=82)  # so that her bubble makes room for it
     her.know("You are wearing a party hat.")

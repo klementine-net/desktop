@@ -70,6 +70,7 @@ class Motion:
         self.mood = "resting"
         self.level = 0.0  # how loud it is while she listens, 0..1
         self.extras: list[tuple[str, Callable]] = []  # plugins' drawings: ("over" or "behind", function)
+        self.hats: list[float] = []  # how far each of them sticks out over her head, in her own units
         self.squash = Spring(1, 320, 16)
         self.lean = Spring(0, 260, 26)
         self.turn = Spring(0, 90, 13)  # of her shape, not of her face
@@ -106,6 +107,11 @@ class Motion:
     @property
     def hopping(self) -> bool:
         return self._hop is not None or bool(self._hops)
+
+    @property
+    def head(self) -> float:
+        """Where her head ends on the screen, whatever shape she takes and whatever she wears."""
+        return self.y - self.size * 1.14 - max(self.hats, default=0) * self.scale
 
     @property
     def lift(self) -> float:

@@ -259,6 +259,8 @@ def draw(ctx: cairo.Context, colours: dict[str, str], f: dict[str, float], shape
     degrees, `size` shrinks all of her. `behind(ctx)` and `over(ctx)` draw with her, in her own
     coordinates: what they paint moves as she moves.
     """
+    if size < 0.01:
+        return
     ctx.save()
     tall = max(0.5, squash)
     ctx.translate(CENTRE, GROUND - lift)

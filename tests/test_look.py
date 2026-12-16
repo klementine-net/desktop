@@ -89,6 +89,11 @@ class Move(unittest.TestCase):
         self.assertIs(her.settled, face.SHAPES["circle"])
         self.assertAlmostEqual(her.turn.value, 0, 1)
 
+    def test_can_be_drawn_in_the_moment_she_appears(self):
+        her = self.her()
+        her.appear()
+        self.assertEqual(painted(her.draw), [])
+
     def test_a_long_pause_does_not_throw_her(self):
         her = self.her()
         her.bounce()

@@ -58,7 +58,8 @@ def film(scene_file: str, target: str, background: str = "") -> None:
     scene["start"](her)
     cues = sorted(scene["CUES"], key=lambda cue: cue[0])
     codec = (["-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv420p", "-movflags", "+faststart"] if background
-             else ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le"])
+             # Cairo multiplies colours with their alpha, films do not.
+             else ["-vf", "format=gbrap,unpremultiply=inplace=1", "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le"])
     Path(target).parent.mkdir(parents=True, exist_ok=True)
     out = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{width}x{height}",
                             "-r", str(FPS), "-i", "-", *codec, target], stdin=subprocess.PIPE)
@@ -77,20 +78,10 @@ def film(scene_file: str, target: str, background: str = "") -> None:
         ctx.translate(her.x, her.y)
         her.draw(ctx)
         picture.flush()
-        out.stdin.write(_straight(picture) if not background else bytes(picture.get_data()))
+        out.stdin.write(bytes(picture.get_data()))
     out.stdin.close()
     if out.wait():
         raise SystemExit("ffmpeg did not finish")
-
-
-def _straight(picture: cairo.ImageSurface) -> bytes:
-    """Cairo multiplies colours with their alpha, films do not. Only her edges are half transparent."""
-    data = bytearray(picture.get_data())
-    alphas = data[3::4]
-    for i in (i for i, alpha in enumerate(alphas) if 0 < alpha < 255):
-        for c in range(4 * i, 4 * i + 3):
-            data[c] = min(255, data[c] * 255 // alphas[i])
-    return bytes(data)
 
 
 if __name__ == "__main__":

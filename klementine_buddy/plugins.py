@@ -78,9 +78,10 @@ class Her:
                 table[name] = before
         self._undo.append(undo)
 
-    def draw(self, function: Callable, where: str = "over") -> None:
+    def draw(self, function: Callable, where: str = "over", above: float = 0) -> None:
         """Paints something on her ("over") or at her back ("behind"), in every frame: function(ctx)
-        gets a cairo context in her coordinates, a box of 400 by 400 (see docs/plugins.md)."""
+        gets a cairo context in her coordinates, a box of 400 by 400 (see docs/plugins.md). `above` is
+        how far it sticks out over her head, so that her bubble makes room."""
         if where not in ("over", "behind"):
             raise ValueError('where is "over" or "behind"')
         entry: tuple[str, Callable] = (where, lambda ctx: None)
@@ -93,6 +94,9 @@ class Her:
                 self._report(traceback.format_exc(limit=-3))
         entry = (where, paint)
         self._app.motion.extras.append(entry)
+        if above:
+            self._app.motion.hats.append(above)
+            self._undo.append(lambda: self._app.motion.hats.remove(above))
         self._undo.append(lambda: entry in self._app.motion.extras and self._app.motion.extras.remove(entry))
 
     def know(self, text: str) -> None:

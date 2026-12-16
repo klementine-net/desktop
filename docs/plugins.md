@@ -27,7 +27,7 @@ in a plugin may take long: use `her.background` for a download or a slow command
 | `her.after(seconds, function)` | Once, later. |
 | `her.at("HH:MM", function)` | Every day at that time, if the computer is awake within ten minutes of it. |
 | `her.know(text)` | A line for her prompt, from the next conversation on: how she learns about the plugin. |
-| `her.draw(function, where="over")` | Paints on her in every frame, `"over"` or `"behind"`. |
+| `her.draw(function, where="over", above=0)` | Paints on her in every frame, `"over"` or `"behind"`. `above` is how far it sticks out over her head. |
 | `her.add_face(name, shape="circle", **channels)` | A new face, or another version of an old one. |
 | `her.add_shape(name, *parts, soft=0, eyes=-6)` | A new shape for her faces. |
 

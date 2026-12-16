@@ -55,7 +55,7 @@ class PluginFiles(OwnFolders):
                            "    her.command('drink', lambda text: 'cheers ' + text)\n"
                            "    her.add_shape('glass', [(0, 0, 60), (0, 80, 40)])\n"
                            "    her.add_face('thirsty', shape='glass', smile=-1)\n"
-                           "    her.draw(lambda ctx: ctx.paint())\n"
+                           "    her.draw(lambda ctx: ctx.paint(), above=40)\n"
                            "    her.know('You remind them to drink.')\n")
         self.assertEqual([p.name for p in loaded], ["water"])
         self.assertEqual(self.app.timers[0][0], 45)
@@ -67,7 +67,7 @@ class PluginFiles(OwnFolders):
         self.assertEqual(self.plugins.sync(), [])
         (self.folder / "water.py").unlink()
         self.plugins.sync()
-        self.assertEqual((self.app.timers, self.app.motion.extras, self.plugins.all), ([], [], {}))
+        self.assertEqual((self.app.timers, self.app.motion.extras, self.app.motion.hats, self.plugins.all), ([], [], [], {}))
         self.assertNotIn("thirsty", face.FACES)
         self.assertNotIn("glass", face.SHAPES)
 
