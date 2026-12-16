@@ -201,7 +201,7 @@ class Body(Gtk.Window):
         if here != self._here:
             self._here = here
             self.on_moved()
-        shape = (motion.settled, round(motion.lift), round(self.foot[0]), round(self.foot[1]))
+        shape = (motion.settled, round(motion.lift), round(motion.aside), round(self.foot[0]), round(self.foot[1]))
         if shape != self._shape and self.get_window():
             self._shape = shape
             region = cairo.Region()

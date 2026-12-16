@@ -117,6 +117,7 @@ class App:
         self._action: Callable[[], None] = lambda: None
         self._hide_at = 0.0
         self._touched = time.monotonic()  # when you last had to do with her
+        self._yawned = False  # she does it once, and then she sleeps
         self._wander_at = 0.0
         self._reload_wanted = False
         self._watched: list[Gio.FileMonitor] = []
@@ -230,7 +231,7 @@ class App:
             else:
                 self.close_bubble()
         if self.doing != "nothing" or self.bubble.get_visible():
-            self._touched = now
+            self._touched, self._yawned = now, False
             return True
         self._say_next_note()
         if self.motion.mood == "resting":
@@ -239,8 +240,9 @@ class App:
                 self.motion.set_mood("asleep")
                 self.plugins.emit("slept")
             elif tired > 0:
-                if not self.motion.performing:
+                if not self._yawned:
                     self.motion.move("yawn")
+                    self._yawned = True
             elif now > self._wander_at:
                 self._plan_wandering()
                 if behaviour["wander"] and not self.motion.calm and not self.motion.hopping:
@@ -292,7 +294,7 @@ class App:
     # ---- you and her ---------------------------------------------------------------------------
 
     def wake(self) -> None:
-        self._touched = time.monotonic()
+        self._touched, self._yawned = time.monotonic(), False
         if self.motion.mood == "asleep":
             self.motion.set_mood("resting")
             self.motion.show("sleepy", 0.9)

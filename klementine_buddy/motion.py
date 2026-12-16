@@ -135,7 +135,12 @@ class Motion:
     @property
     def lift(self) -> float:
         """How far above the ground she is, in pixels."""
-        return self._lift
+        return self._lift + self._raise * self.scale
+
+    @property
+    def aside(self) -> float:
+        """How far to the side of her place a move has taken her, in pixels."""
+        return self._body["x"] * self.scale
 
     @property
     def lively(self) -> bool:
@@ -146,7 +151,11 @@ class Motion:
                     or self.mood in ("listening", "thinking", "running") and not self.calm
                     or abs(self.squash.velocity) > 0.02 or abs(self.lean.velocity) > 1 or abs(self.turn.velocity) > 1
                     or abs(self.morph.velocity) > 0.01 or abs(self.size_spring.velocity) > 0.01
-                    or self.time < self._gaze_until)
+                    or any(abs(goal - now) > 0.01 for goal, now in zip(self._looking_at, self._gaze)))
+
+    @property
+    def _looking_at(self) -> tuple[float, float]:
+        return self._gaze_goal if self.time < self._gaze_until else (0.0, 0.0)
 
     def set_mood(self, mood: str) -> None:
         if mood != self.mood:
@@ -440,14 +449,14 @@ class Motion:
             again = self.random.random() < 0.2
             self._next_blink = self.time + (0.06 if again else self.random.uniform(2.6, 6))
 
-        goal_x, goal_y = self._gaze_goal if self.time < self._gaze_until else (0.0, 0.0)
+        goal_x, goal_y = self._looking_at
         self._gaze[0] += (goal_x - self._gaze[0]) * clamp(dt / 0.05, 0, 1)
         self._gaze[1] += (goal_y - self._gaze[1]) * clamp(dt / 0.05, 0, 1)
 
     def _idle(self) -> None:
         if self.mood == "asleep":
             if self.time > self._next_z and not self.calm:
-                self._emit("z", 262, 160, 26, -40, life=2.6, size=20)
+                self._emit("z", 300, 178, 24, -42, life=2.6, size=20)
                 self._next_z = self.time + 1.7
             return
         if self.mood != "resting" or self._dragged or self._held or self._move or self.hopping:
@@ -592,5 +601,5 @@ class Motion:
             top = shape.top + i * high
             row = [x for x, y in shape.outline if top - 3 <= y <= top + high + 3]
             if row:
-                out.append((min(row) * unit, (top - shape.bottom) * unit - self._lift, (max(row) - min(row)) * unit, high * unit))
+                out.append((min(row) * unit + self.aside, (top - shape.bottom) * unit - self.lift, (max(row) - min(row)) * unit, high * unit))
         return out

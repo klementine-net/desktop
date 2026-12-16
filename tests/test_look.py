@@ -108,6 +108,14 @@ class Moving(unittest.TestCase):
         self.assertAlmostEqual(min(top for _, top, _, _ in slices), -100, delta=2)
         self.assertAlmostEqual(max(wide for _, _, wide, _ in slices), 100, delta=2)
 
+    def test_the_slices_go_where_a_move_takes_her(self):
+        her = self.her()
+        her.move("rock")
+        self.run_for(her, 0.3)
+        left = min(left for left, _, _, _ in her.slices())
+        self.assertAlmostEqual(left, -50 + her.aside, delta=2)
+        self.assertGreater(abs(her.aside), 8)
+
     def test_every_move_ends_where_it_began(self):
         for name, move in MOVES.items():
             her = self.her()

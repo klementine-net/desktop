@@ -23,9 +23,10 @@ import cairo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from klementine_buddy import face  # noqa: E402
+from klementine_buddy.config import Config, data_dir  # noqa: E402
 from klementine_buddy.motion import Motion  # noqa: E402
 from klementine_buddy.moves import MOVES  # noqa: E402
-from klementine_buddy.plugins import Plugin, load  # noqa: E402
+from klementine_buddy.plugins import Her, load  # noqa: E402
 
 COLOURS = {"body": "#ff8432", "ink": "#24231d"}
 FPS = 60
@@ -55,21 +56,22 @@ def faces(target: str, columns: int = 7, cell: int = 220) -> None:
 
 
 class Stage:
-    """What a plugin gets in the place of the app: her, and nothing that could happen later."""
+    """What a plugin gets in the place of the app: her, the settings, and nothing that could happen later."""
 
     def __init__(self, her: Motion):
-        self.motion = her
+        self.motion, self.config, self.data = her, Config.load(), data_dir()
 
     def __getattr__(self, _name: str) -> object:
         return lambda *_args, **_more: lambda: None
 
 
-def dress(her: Motion, plugins: list[str]) -> None:
+def dress(her: Motion, plugins: list[str]) -> list[Her]:
     """Loads these plugins for her."""
-    for path in plugins:
-        plugin: Plugin = load(Stage(her), Path(path))
+    loaded = [load(Stage(her), Path(path)) for path in plugins]
+    for plugin in loaded:
         if plugin.trouble:
             raise SystemExit(plugin.trouble)
+    return [plugin.her for plugin in loaded]
 
 
 def move(name: str, target: str, *plugins: str, columns: int = 6, rows: int = 2, cell: int = 250) -> None:
