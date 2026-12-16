@@ -10,6 +10,7 @@ import cairo
 from klementine_buddy import face
 from klementine_buddy.config import Config, data_dir
 from klementine_buddy.motion import Motion
+from klementine_buddy.moves import MOVES
 from klementine_buddy.plugins import EVENTS, Her, Plugins
 
 from .fake import OwnFolders
@@ -55,7 +56,9 @@ class PluginFiles(OwnFolders):
                            "    her.command('drink', lambda text: 'cheers ' + text)\n"
                            "    her.add_shape('glass', [(0, 0, 60), (0, 80, 40)])\n"
                            "    her.add_face('thirsty', shape='glass', smile=-1)\n"
-                           "    her.draw(lambda ctx: ctx.paint(), above=40)\n"
+                           "    her.draw(lambda ctx: ctx.paint())\n"
+                           "    her.wear(lambda ctx: ctx.paint(), 40, 40)\n"
+                           "    her.add_move('sip', lambda me, t: None)\n"
                            "    her.know('You remind them to drink.')\n")
         self.assertEqual([p.name for p in loaded], ["water"])
         self.assertEqual(self.app.timers[0][0], 45)
@@ -67,7 +70,8 @@ class PluginFiles(OwnFolders):
         self.assertEqual(self.plugins.sync(), [])
         (self.folder / "water.py").unlink()
         self.plugins.sync()
-        self.assertEqual((self.app.timers, self.app.motion.extras, self.app.motion.hats, self.plugins.all), ([], [], [], {}))
+        self.assertEqual((self.app.timers, self.app.motion.extras, self.app.motion.worn, self.plugins.all), ([], [], [], {}))
+        self.assertNotIn("sip", MOVES)
         self.assertNotIn("thirsty", face.FACES)
         self.assertNotIn("glass", face.SHAPES)
 
@@ -98,6 +102,24 @@ class PluginFiles(OwnFolders):
             self.app.motion.draw(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 100, 100)))
         self.assertEqual(self.app.motion.extras, [])
         self.assertIn("a: runs, but had trouble", self.plugins.report())
+        self.assertIn("ZeroDivisionError", self.plugins.report())
+
+    def test_a_mistake_in_a_move_shows_when_it_is_saved(self):
+        with open(os.devnull, "w") as quiet, unittest.mock.patch("sys.stderr", quiet):
+            self.save("a", "def setup(her):\n    def m(me, t):\n        me.leen = 3\n    her.add_move('m', m)\n")
+            self.save("b", "def setup(her):\n    def m(me, t):\n        me.shape = 'blob'\n    her.add_move('m', m)\n")
+        self.assertIn("There are face, shape, x, lift, lean", self.plugins.report())
+        self.assertIn("there is no shape 'blob', only circle", self.plugins.report())
+        self.assertNotIn("m", MOVES)
+
+    def test_a_move_that_breaks_later_ends_and_says_why(self):
+        with open(os.devnull, "w") as quiet, unittest.mock.patch("sys.stderr", quiet):
+            self.save("a", "def setup(her):\n    def m(me, t):\n        me.lean = 9\n        if her.time > 1: 1 / 0\n"
+                           "    her.add_move('m', m, seconds=5)\n    her.command('m', lambda text: her.move('m'))\n")
+            self.plugins.command("m")("")
+            for _ in range(90):
+                self.app.motion.step(1 / 60)
+        self.assertFalse(self.app.motion.performing)
         self.assertIn("ZeroDivisionError", self.plugins.report())
 
     def test_one_can_be_switched_off(self):

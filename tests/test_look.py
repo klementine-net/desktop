@@ -5,6 +5,8 @@ import cairo
 
 from klementine_buddy import face
 from klementine_buddy.motion import MOODS, THOUGHTS, Motion
+from klementine_buddy.moves import BODY, MOVES, Move, arc, ease, wave
+from klementine_buddy.worn import Worn, seat
 
 COLOURS = {"body": "#ff8432", "ink": "#24231d"}
 
@@ -17,7 +19,7 @@ def painted(draw, size=400):
     return [(i // 4 % size, i // 4 // size) for i in range(3, len(data), 4) if data[i] > 128]
 
 
-class Look(unittest.TestCase):
+class Looking(unittest.TestCase):
     def test_every_shape_covers_the_same_area(self):
         for name, shape in face.SHAPES.items():
             ring = shape.outline
@@ -39,7 +41,7 @@ class Look(unittest.TestCase):
             self.assertLessEqual(set(values) - {"shape"}, set(face.REST), name)
 
 
-class Move(unittest.TestCase):
+class Moving(unittest.TestCase):
     def her(self):
         her = Motion(100, COLOURS, random.Random(1))
         her.place(500, 500)
@@ -105,6 +107,113 @@ class Move(unittest.TestCase):
         slices = her.slices()
         self.assertAlmostEqual(min(top for _, top, _, _ in slices), -100, delta=2)
         self.assertAlmostEqual(max(wide for _, _, wide, _ in slices), 100, delta=2)
+
+    def test_every_move_ends_where_it_began(self):
+        for name, move in MOVES.items():
+            her = self.her()
+            her._next_bounce = her._next_glance = her._next_blink = 1e9
+            her.move(name)
+            moved = False
+            for _ in range(round((move.seconds + 3) * 60)):
+                her.step(1 / 60)
+                moved = moved or her._unsettled
+            self.assertTrue(moved, name)
+            self.assertFalse(her.lively, name)
+            self.assertEqual(her._body, {key: rest for key, (rest, _, _) in BODY.items()}, name)
+            self.assertEqual((her.x, her.y), (500, 500), name)
+
+    def test_no_move_jumps(self):
+        for name, move in MOVES.items():
+            her = self.her()
+            her.move(name)
+            before = dict(her._body)
+            for _ in range(round((move.seconds + 1) * 60)):
+                her.step(1 / 60)
+                for key, most in (("x", 26), ("lift", 26), ("lean", 11), ("squash", 0.12), ("size", 0.06)):
+                    self.assertLess(abs(her._body[key] - before[key]), most, f"{name}: {key}")
+                before = dict(her._body)
+
+    def test_another_mood_ends_a_move_and_a_turn_is_not_undone(self):
+        her = self.her()
+        her.move("cheer")
+        self.run_for(her, 0.65)
+        self.assertGreater(her._body["spin"], 180)
+        her.set_mood("thinking")
+        self.assertFalse(her.performing)
+        self.assertLess(abs(her._body["spin"]), 180)
+        self.run_for(her, 1)
+        self.assertEqual(her._body["spin"], 0)
+
+    def test_low_under_her_bubble(self):
+        her = self.her()
+        her.ceiling = True
+        her.move("cheer")
+        for _ in range(70):
+            her.step(1 / 60)
+            self.assertLessEqual(her._raise, 24)
+
+    def test_rolls_far_and_hops_near(self):
+        her = self.her()
+        her.roll(900)
+        self.assertTrue(her.hopping)
+        turned = []
+        for _ in range(60 * 4):
+            her.step(1 / 60)
+            turned.append(her._spin)
+        self.assertEqual((her.x, her.hopping, her._spin), (900, False, 0))
+        self.assertGreater(max(turned), 300)
+        her.roll(950)
+        self.assertIsNone(her._roll)
+        self.assertTrue(her.hopping)
+
+    def test_she_stays_on_the_ground_however_she_is_turned(self):
+        for name in ("square", "triangle", "heart"):
+            for spin in (0, 30, 45, 110, 200):
+                shape, her = face.SHAPES[name], self.her()
+                spots = painted(lambda ctx: face.draw(ctx, COLOURS, face.face("happy"), shape, spin=spin, low=her._low(shape, spin)))
+                self.assertAlmostEqual(max(y for _, y in spots), face.GROUND, delta=2, msg=f"{name} {spin}")
+
+
+class Wearing(unittest.TestCase):
+    def test_it_rests_on_every_shape(self):
+        for name, shape in face.SHAPES.items():
+            for tilt in (0, 12):
+                x, y, angle = seat(shape, 96, tilt)
+                self.assertLess(abs(angle), 36, name)
+                inside = [py for px, py in shape.outline if abs(px - x) < 48 and py < shape.eyes]
+                self.assertLess(abs(min(inside) - y), 60, name)  # neither in the air nor deep inside
+
+    def test_it_flies_up_when_she_comes_down_and_lands_again(self):
+        hat, circle = Worn(lambda ctx: None, 96, 120, 0), face.SHAPES["circle"]
+        hat.step(1 / 60, circle, 0, 0)
+        self.assertEqual(hat.air, 0)
+        for _ in range(8):
+            hat.step(1 / 60, circle, 1500, 0)
+        self.assertGreater(hat.air, 8)
+        for _ in range(90):
+            hat.step(1 / 60, circle, 0, 0)
+        self.assertFalse(hat.moving)
+
+
+class Time(unittest.TestCase):
+    def test_what_happens_once_happens_once_also_at_the_ends(self):
+        for frames in (7, 60, 144):
+            her, seen = Motion(100, COLOURS, random.Random(1)), []
+
+            def move(me, t):
+                seen.extend(when for when in (0, 0.5, 0.99, 1) if me.passes(when))
+            MOVES["test"] = Move(move, 0.7)
+            self.addCleanup(MOVES.pop, "test", None)
+            her.move("test")
+            for _ in range(frames * 2):
+                her.step(1 / frames)
+            self.assertEqual(seen, [0, 0.5, 0.99, 1], frames)
+
+    def test_the_shapes_of_time(self):
+        self.assertEqual([ease(t, 0.2, 0.4) for t in (0, 0.2, 0.4, 1)], [0, 0, 1, 1])
+        self.assertEqual([arc(t, 0.2, 0.6) for t in (0.1, 0.4, 0.7)], [0, 1, 0])
+        self.assertAlmostEqual(wave(0), 0)
+        self.assertAlmostEqual(wave(1, 3), 0)
 
 
 if __name__ == "__main__":

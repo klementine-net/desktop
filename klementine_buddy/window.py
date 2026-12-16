@@ -507,6 +507,7 @@ class Bubble(Gtk.Window):
         high = self.card.get_preferred_height_for_width(WIDTH - 2 * MARGIN)[1] + TAIL + 2 * MARGIN
         above, under = head - area.y, area.y + area.height - feet
         below = high > above and under > above
+        motion.ceiling = not below
         if below != self.below:
             self.below = below
             self.holder.set_child_packing(self.card, False, False, 0, Gtk.PackType.START if below else Gtk.PackType.END)

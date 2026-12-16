@@ -142,7 +142,7 @@ REST = {
     "wink": 0.0,  # 0..1: her right eye shuts into an arch
     "smile": 1.0,  # 1 a smile, -1 a frown
     "mouth_open": 0.0,  # 0 a line, 1 a round "o"
-    "mouth_width": 1.0,
+    "mouth_width": 1.0,  # of the line, and of the "o"
     "grin": 0.0,  # 0..1: the mouth opens into a laugh
     "tilt": 0.0,  # the whole of her, in degrees, to the right
     "look_x": 0.0,  # where she looks by herself, -1..1
@@ -245,18 +245,20 @@ def _mouth(ctx: cairo.Context, f: dict[str, float], talk: float) -> None:
         ctx.stroke()
         return
     half = MOUTH_W / 2 * f["mouth_width"] * (1 - opened * 0.96)
-    ctx.set_line_width(mix(STROKE, 21, opened))
+    ctx.set_line_width(mix(STROKE, 21 * f["mouth_width"], opened))
     _bow(ctx, half, -3 * smile, 8 * smile * f["mouth_width"])
     ctx.stroke()
 
 
 def draw(ctx: cairo.Context, colours: dict[str, str], f: dict[str, float], shape: Shape, *, lift: float = 0,
          squash: float = 1, lean: float = 0, look: tuple[float, float] = (0, 0), blink: float = 0, talk: float = 0,
-         size: float = 1, behind: Callable | None = None, over: Callable | None = None) -> None:
+         size: float = 1, spin: float = 0, low: float | None = None, behind: Callable | None = None,
+         over: Callable | None = None) -> None:
     """Paints her into the 400 by 400 box the context is scaled to.
 
     `lift` raises her off the ground, `squash` is her height (her width makes up for it), `lean` is
-    degrees, `size` shrinks all of her. `behind(ctx)` and `over(ctx)` draw with her, in her own
+    degrees around her feet, `spin` degrees around her middle, `size` shrinks all of her. `low` is how far
+    under her middle the ground is, for when it is not her own lowest point. `behind(ctx)` and `over(ctx)` draw with her, in her own
     coordinates: what they paint moves as she moves.
     """
     if size < 0.01:
@@ -266,11 +268,12 @@ def draw(ctx: cairo.Context, colours: dict[str, str], f: dict[str, float], shape
     ctx.translate(CENTRE, GROUND - lift)
     ctx.rotate(math.radians(f["tilt"] + lean))
     ctx.scale(size / tall, size * tall)
-    ctx.translate(-CENTRE, -GROUND)
+    middle = GROUND - shape.bottom
+    ctx.translate(0, -(shape.bottom if low is None else low))
+    ctx.rotate(math.radians(spin))
+    ctx.translate(-CENTRE, -middle)
     if behind:
         behind(ctx)
-
-    middle = GROUND - shape.bottom
     ctx.save()
     ctx.translate(CENTRE, middle)
     ctx.new_path()

@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import face as faces
+from .moves import MOVES, Move, Pose, rehearse
+from .worn import Worn
 
 EVENTS = ("called", "asked", "ran", "answered", "petted", "slept", "woke")
 
@@ -67,6 +69,22 @@ class Her:
         """A new shape for her faces, from discs (x, y, radius); see face.build."""
         self._put(faces.SHAPES, name, faces.build(*parts, soft=soft, eyes=eyes))
 
+    def add_move(self, name: str, function: Callable[[Pose, float], None], seconds: float = 1.5, idle: bool = False) -> None:
+        """A new animation, or another version of an old one: function(me, t) is called in every frame
+        with t from 0 to just under 1 and sets what moves (see docs/plugins.md). `idle`: she does it by herself now
+        and then."""
+        if seconds <= 0:
+            raise ValueError("seconds is how long it takes, more than 0")
+        rehearse(function)
+
+        def perform(me: Pose, t: float) -> None:
+            try:
+                function(me, t)
+            except Exception:  # it would fail in every frame: report it once, stop it
+                self._app.motion.stop()
+                self._report(traceback.format_exc(limit=-3))
+        self._put(MOVES, name, Move(perform, seconds, idle))
+
     def _put(self, table: dict, name: str, value: Any) -> None:
         before = table.get(name)
         table[name] = value
@@ -78,26 +96,29 @@ class Her:
                 table[name] = before
         self._undo.append(undo)
 
-    def draw(self, function: Callable, where: str = "over", above: float = 0) -> None:
+    def draw(self, function: Callable, where: str = "over") -> None:
         """Paints something on her ("over") or at her back ("behind"), in every frame: function(ctx)
-        gets a cairo context in her coordinates, a box of 400 by 400 (see docs/plugins.md). `above` is
-        how far it sticks out over her head, so that her bubble makes room."""
+        gets a cairo context in her coordinates, a box of 400 by 400 (see docs/plugins.md)."""
         if where not in ("over", "behind"):
             raise ValueError('where is "over" or "behind"')
-        entry: tuple[str, Callable] = (where, lambda ctx: None)
+        self._paint(function, self._app.motion.extras, lambda paint: (where, paint))
 
+    def wear(self, function: Callable, width: float, height: float, tilt: float = 0) -> None:
+        """Puts something on her head: function(ctx) paints it standing on (0, 0), `width` wide and `height`
+        high (so up is negative). It finds its place on every shape, leaning `tilt` degrees, and follows
+        her a little late."""
+        self._paint(function, self._app.motion.worn, lambda paint: Worn(paint, width, height, tilt))
+
+    def _paint(self, function: Callable, where: list, entry: Callable[[Callable], Any]) -> None:
         def paint(ctx: Any) -> None:
             try:
                 function(ctx)
             except Exception:  # a broken drawing would fail in every frame: report it once, stop it
-                self._app.motion.extras.remove(entry)
+                where.remove(made)
                 self._report(traceback.format_exc(limit=-3))
-        entry = (where, paint)
-        self._app.motion.extras.append(entry)
-        if above:
-            self._app.motion.hats.append(above)
-            self._undo.append(lambda: self._app.motion.hats.remove(above))
-        self._undo.append(lambda: entry in self._app.motion.extras and self._app.motion.extras.remove(entry))
+        made = entry(paint)
+        where.append(made)
+        self._undo.append(lambda: made in where and where.remove(made))
 
     def know(self, text: str) -> None:
         """A line for her prompt, from the next conversation on."""
@@ -116,9 +137,19 @@ class Her:
     def face(self, name: str, seconds: float = 2.5) -> None:
         self._app.motion.show(name, seconds)
 
+    def move(self, name: str) -> None:
+        """Does one of her moves, or one a plugin added."""
+        if name not in MOVES:
+            raise ValueError(f"there is no move {name!r}, only {', '.join(MOVES)}")
+        self._app.motion.move(name)
+
     def hop(self, x: float | None = None) -> None:
         """Hops somewhere near, or to this pixel of the screen's width."""
         self._app.hop(x)
+
+    def roll(self, x: float | None = None) -> None:
+        """Rolls there instead. A short way is a hop."""
+        self._app.hop(x, rolling=True)
 
     def bounce(self, times: int = 1) -> None:
         self._app.motion.bounce(times)
@@ -178,6 +209,30 @@ class Plugin:
         self.her: Her | None = None
 
 
+def load(app: Any, path: Path) -> Plugin:
+    """Runs one file."""
+    plugin = Plugin(path)
+
+    def report(trouble: str) -> None:
+        plugin.trouble = trouble
+        print(f"plugin {plugin.name}: {trouble}", file=sys.stderr)
+    her = Her(app, plugin.name, report)
+    try:
+        spec = importlib.util.spec_from_file_location(f"klementine_plugin_{plugin.name}", path)
+        module = importlib.util.module_from_spec(spec)
+        # Not through the import cache: two saves within a second would be taken for one.
+        exec(compile(path.read_text("utf-8"), str(path), "exec"), module.__dict__)
+        plugin.about = (module.__doc__ or "").strip().split("\n")[0]
+        if not hasattr(module, "setup"):
+            raise AttributeError("it has no setup(her)")
+        module.setup(her)
+        plugin.her = her
+    except Exception:
+        her.leave()
+        report(traceback.format_exc(limit=-3))
+    return plugin
+
+
 class Plugins:
     """Keeps what runs in step with the files in the folder."""
 
@@ -201,7 +256,8 @@ class Plugins:
                 continue
             if fresh:
                 self._drop(name)
-                loaded.append(self._load(path))
+                self.all[name] = load(self.app, path)
+                loaded.append(self.all[name])
         return loaded
 
     def reload(self) -> None:
@@ -209,28 +265,6 @@ class Plugins:
         for name in list(self.all):
             self._drop(name)
         self.sync()
-
-    def _load(self, path: Path) -> Plugin:
-        plugin = self.all[path.stem] = Plugin(path)
-
-        def report(trouble: str) -> None:
-            plugin.trouble = trouble
-            print(f"plugin {plugin.name}: {trouble}", file=sys.stderr)
-        her = Her(self.app, plugin.name, report)
-        try:
-            spec = importlib.util.spec_from_file_location(f"klementine_plugin_{plugin.name}", path)
-            module = importlib.util.module_from_spec(spec)
-            # Not through the import cache: two saves within a second would be taken for one.
-            exec(compile(path.read_text("utf-8"), str(path), "exec"), module.__dict__)
-            plugin.about = (module.__doc__ or "").strip().split("\n")[0]
-            if not hasattr(module, "setup"):
-                raise AttributeError("it has no setup(her)")
-            module.setup(her)
-            plugin.her = her
-        except Exception:
-            her.leave()
-            report(traceback.format_exc(limit=-3))
-        return plugin
 
     def _drop(self, name: str) -> None:
         plugin = self.all.pop(name, None)

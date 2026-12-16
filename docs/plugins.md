@@ -27,7 +27,9 @@ in a plugin may take long: use `her.background` for a download or a slow command
 | `her.after(seconds, function)` | Once, later. |
 | `her.at("HH:MM", function)` | Every day at that time, if the computer is awake within ten minutes of it. |
 | `her.know(text)` | A line for her prompt, from the next conversation on: how she learns about the plugin. |
-| `her.draw(function, where="over", above=0)` | Paints on her in every frame, `"over"` or `"behind"`. `above` is how far it sticks out over her head. |
+| `her.add_move(name, function, seconds=1.5, idle=False)` | A new animation, or another version of an old one. `idle`: she does it by herself now and then. |
+| `her.wear(function, width, height, tilt=0)` | Puts something on her head. |
+| `her.draw(function, where="over")` | Paints on her in every frame, `"over"` or `"behind"`. |
 | `her.add_face(name, shape="circle", **channels)` | A new face, or another version of an old one. |
 | `her.add_shape(name, *parts, soft=0, eyes=-6)` | A new shape for her faces. |
 
@@ -47,7 +49,8 @@ in a plugin may take long: use `her.background` for a download or a slow command
 | `her.say(text, face="")` | A note in her bubble. It waits while you two are busy. |
 | `her.ask(text)` | Gives her a request, as if you had typed it. It costs what a request costs. |
 | `her.face(name, seconds=2.5)` | Makes a face for a while. |
-| `her.hop(x=None)` | Hops somewhere near, or to this pixel of the screen's width. |
+| `her.move(name)` | Does one of her moves, or one of yours. |
+| `her.hop(x=None)`, `her.roll(x=None)` | Goes somewhere near, or to this pixel of the screen's width. |
 | `her.bounce(times=1)` | Hops on the spot. |
 | `her.burst(kind="spark", count=6)` | Lets some `spark`, `heart`, `note` or `drop` fly. |
 | `her.background(function, then=None)` | Runs something slow, then gives its result to `then` on the main thread. |
@@ -55,6 +58,89 @@ in a plugin may take long: use `her.background` for a download or a slow command
 And what it can look at: `her.settings` is its table `[plugin.<file name>]` in `config.toml` (a change
 there loads all plugins again), `her.folder` a folder of its own for what it wants to keep,
 `her.time` the seconds she has been up, `her.outline` her shape right now.
+
+## Animations
+
+A move is a function of time. She calls it in every frame with `me`, which is her body at this
+moment, and `t`, which runs from 0 to just under 1 while `seconds` pass. Set what should move:
+
+```python
+"""/flip: a somersault."""
+
+from klementine_buddy.moves import arc, ease
+
+
+def setup(her):
+    def flip(me, t):
+        me.squash = 1 - 0.25 * arc(t, 0, 0.25) - 0.25 * arc(t, 0.75, 1)  # she gathers herself, and lands
+        me.lift = 110 * arc(t, 0.2, 0.8)
+        me.spin = 360 * ease(t, 0.2, 0.8)
+        me.face = "laughing"
+        if me.passes(0.8):
+            me.burst("spark", 5)
+
+    her.add_move("flip", flip, seconds=1.1)
+    her.command("flip", lambda text: her.move("flip"))
+```
+
+| Set | At rest | What it is |
+| --- | --- | --- |
+| `me.x`, `me.lift` | 0 | To the side (up to 140) and off the ground (up to 200). She is 236 wide. |
+| `me.lean` | 0 | Degrees, around her feet. |
+| `me.spin` | 0 | Degrees, all of her around her middle. On the ground she rolls over her corners. |
+| `me.turn` | 0 | Degrees, only her outline: the face stays upright. |
+| `me.squash` | 1 | How tall she is, 0.5 to 1.6. Her width makes up for it. |
+| `me.size` | 1 | All of her, 0.2 to 1.4. |
+| `me.face`, `me.shape` | | A face or a shape by name. She changes into it softly. |
+| `me.look_x`, `me.mouth_open` ... | | Any channel of a face, see `REST` in `klementine_buddy/face.py`. |
+
+What you don't set goes on as usual, and at the end she finds back by herself. `me.passes(0.5)` is
+true in the one frame in which `t` gets there, for what should happen once; `me.burst(kind, count)`
+throws something. Three shapes of time are ready to import from `klementine_buddy.moves`:
+`ease(t, start, end)` goes softly from 0 to 1, `arc(t, start, end)` goes up and comes down again, and
+`wave(t, times)` swings to both sides and ends softly.
+
+What makes it look alive: she gathers herself before she jumps, squashes when she lands, and no
+movement starts or stops at once. Her own moves in `klementine_buddy/moves.py` are short and good to
+copy from. Give yours one of their names and it takes that place: `cheer` is for finished work,
+`heartbeat` for being petted, `droop` for trouble, `stretch` for waking up, `yawn` for falling asleep.
+
+**See it before you show it.** This paints a move as twelve pictures, with your plugins loaded:
+
+```bash
+tools/render.py move flip /tmp/flip.png ~/.config/klementine-buddy/plugins/flip.py
+```
+
+`klementine look /tmp/flip.png` shows them to her, and `klementine move flip` does it on the desktop.
+
+## Something on her head
+
+`her.wear(function, width, height)` calls `function(ctx)` to paint it standing on (0, 0): `width` wide,
+`height` high, so up is negative. Where that is on her head, she finds out herself, for every shape.
+It flies up a little when she comes down, and wobbles when she moves. With `tilt` it sits askew. Let its
+lower edge bend down past 0, around her head, and it looks worn rather than put there.
+
+```python
+"""A flower."""
+
+import math
+
+
+def setup(her):
+    def flower(ctx):
+        ctx.set_line_width(7)
+        ctx.set_source_rgb(0.2, 0.6, 0.35)
+        ctx.move_to(0, 6)
+        ctx.curve_to(0, -20, 8, -30, 4, -48)
+        ctx.stroke()
+        ctx.set_source_rgb(1, 0.6, 0.75)
+        for i in range(5):
+            angle = i * math.tau / 5
+            ctx.arc(4 + 15 * math.cos(angle), -58 + 15 * math.sin(angle), 12, 0, math.tau)
+            ctx.fill()
+
+    her.wear(flower, width=30, height=86, tilt=8)
+```
 
 ## Drawing on her
 
@@ -104,7 +190,7 @@ def setup(her):
 
 ## Examples
 
-In [`examples/plugins`](../examples/plugins): a party hat, answers read aloud, a reminder to drink.
+In [`examples/plugins`](../examples/plugins): a party hat, disco, answers read aloud, a reminder to drink.
 Copy one into the folder to try it. Or ask her: "remind me to stretch every hour" is a plugin she can
 write herself.
 

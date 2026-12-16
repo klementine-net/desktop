@@ -15,7 +15,7 @@ def check() -> None:
         raise SystemExit("The source does not compile.")
     import cairo
 
-    from . import face, motion
+    from . import face, motion, moves
     from .config import Config
     for module in sorted(p.stem for p in here.glob("*.py") if not p.stem.startswith("_")):
         importlib.import_module(f".{module}", __package__)
@@ -30,6 +30,12 @@ def check() -> None:
             her.draw(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 300, 300)))
     for name in face.FACES:
         face.draw(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 400, 400)), her.colours, face.face(name), face.shape_of(name))
+    for name, move in moves.MOVES.items():
+        moves.rehearse(move.function)
+        her.move(name)
+        for _ in range(10):
+            her.step(1 / 30)
+            her.draw(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 300, 300)))
     Config()  # the defaults themselves
     _one_turn()
 

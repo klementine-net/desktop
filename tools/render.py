@@ -2,6 +2,8 @@
 """Pictures and film clips of her, frame by frame, without a window.
 
     tools/render.py faces docs/faces.png
+    tools/render.py move dance out/dance.png                      one move, in twelve pictures
+    tools/render.py move jelly out/jelly.png my_plugin.py ...     with these plugins loaded
     tools/render.py film tools/scenes/day.py out/day.mov          transparent (ProRes 4444)
     tools/render.py film tools/scenes/day.py out/day.mp4 '#f7f2ec'  on a colour
 
@@ -22,6 +24,8 @@ import cairo
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from klementine_buddy import face  # noqa: E402
 from klementine_buddy.motion import Motion  # noqa: E402
+from klementine_buddy.moves import MOVES  # noqa: E402
+from klementine_buddy.plugins import Plugin, load  # noqa: E402
 
 COLOURS = {"body": "#ff8432", "ink": "#24231d"}
 FPS = 60
@@ -47,6 +51,60 @@ def faces(target: str, columns: int = 7, cell: int = 220) -> None:
         ctx.move_to((cell - ctx.text_extents(name).x_advance) / 2, cell - 16)
         ctx.show_text(name)
         ctx.restore()
+    sheet.write_to_png(target)
+
+
+class Stage:
+    """What a plugin gets in the place of the app: her, and nothing that could happen later."""
+
+    def __init__(self, her: Motion):
+        self.motion = her
+
+    def __getattr__(self, _name: str) -> object:
+        return lambda *_args, **_more: lambda: None
+
+
+def dress(her: Motion, plugins: list[str]) -> None:
+    """Loads these plugins for her."""
+    for path in plugins:
+        plugin: Plugin = load(Stage(her), Path(path))
+        if plugin.trouble:
+            raise SystemExit(plugin.trouble)
+
+
+def move(name: str, target: str, *plugins: str, columns: int = 6, rows: int = 2, cell: int = 250) -> None:
+    her = Motion(96, COLOURS, random.Random(2))
+    her._next_bounce = her._next_glance = her._next_blink = 1e9
+    dress(her, list(plugins))
+    if name not in MOVES:
+        raise SystemExit(f"There is no move {name!r}, only {', '.join(MOVES)}")
+    for _ in range(FPS):
+        her.step(1 / FPS)
+    sheet = cairo.ImageSurface(cairo.FORMAT_ARGB32, columns * cell, rows * cell)
+    ctx = cairo.Context(sheet)
+    ctx.set_source_rgb(*face.rgb("#f7f2ec"))
+    ctx.paint()
+    ctx.set_font_size(13)
+    her.move(name)
+    frames, pictures = round(MOVES[name].seconds * FPS), columns * rows
+    due = [round((i + 0.5) / pictures * frames) for i in range(pictures)]
+    for frame in range(frames):
+        her.step(1 / FPS)
+        for i in [i for i, at in enumerate(due) if at == frame]:
+            ctx.save()
+            ctx.rectangle(i % columns * cell, i // columns * cell, cell, cell)
+            ctx.clip()
+            ctx.translate(i % columns * cell, i // columns * cell)
+            ctx.set_source_rgb(*face.rgb("#d8cfbf"))
+            ctx.rectangle(0, cell - 34, cell, 2)  # the ground
+            ctx.fill()
+            ctx.set_source_rgb(*face.rgb(COLOURS["ink"]))
+            ctx.move_to(10, cell - 12)
+            ctx.show_text(f"{frame / frames:.2f}")
+            ctx.translate(cell / 2, cell - 34)
+            her.draw(ctx)
+            ctx.restore()
+    Path(target).parent.mkdir(parents=True, exist_ok=True)
     sheet.write_to_png(target)
 
 
@@ -85,7 +143,7 @@ def film(scene_file: str, target: str, background: str = "") -> None:
 
 
 if __name__ == "__main__":
-    acts = {"faces": faces, "film": film}
+    acts = {"faces": faces, "move": move, "film": film}
     if len(sys.argv) < 3 or sys.argv[1] not in acts:
         raise SystemExit(__doc__)
     acts[sys.argv[1]](*sys.argv[2:])

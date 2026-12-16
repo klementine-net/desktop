@@ -25,6 +25,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 from . import install, voice  # noqa: E402
 from .config import Config, config_dir, config_path, data_dir, write_first_config  # noqa: E402
 from .face import FACES  # noqa: E402
+from .moves import MOVES  # noqa: E402
 from .harness import Harness, Person, explain  # noqa: E402
 from .models import Cancelled  # noqa: E402
 from .motion import Motion  # noqa: E402
@@ -35,6 +36,7 @@ from .window import Body, Bubble  # noqa: E402
 
 RELOAD = 75  # the exit code that asks the launcher to start her again
 NOTE_STAYS = 12  # seconds
+YAWNS = 2.2  # seconds from the yawn to sleep
 
 
 def on_main(function: Callable[..., Any], *args: Any) -> None:
@@ -189,9 +191,9 @@ class App:
         self._stay_on_screen()
 
     def _within(self, x: float, y: float) -> tuple[float, float]:
-        area, half = self._area(), self.motion.size * 0.65
+        area, half = self._area(), self.motion.size * 0.8
         return (max(area.x + half, min(area.x + area.width - half, x)),
-                max(area.y + 2 * half, min(area.y + area.height - 2, y)))
+                max(area.y + self.motion.size * 1.3, min(area.y + area.height - 2, y)))
 
     def _stay_on_screen(self) -> None:
         self.motion.place(*self._within(self.motion.x, self.motion.y))
@@ -200,8 +202,8 @@ class App:
         if self.bubble.get_visible():
             self.bubble.stand_by(self.motion, self._area())
 
-    def hop(self, x: float | None = None) -> None:
-        """To a spot near by, or to this one."""
+    def hop(self, x: float | None = None, rolling: bool = False) -> None:
+        """To a spot near by, or to this one; far enough, she can also roll there."""
         if x is None:
             far = self.config["behaviour"]["wander_far"]
             x = self.motion.x + self.motion.random.choice((-1, 1)) * self.motion.random.uniform(far * 0.3, far)
@@ -209,7 +211,10 @@ class App:
         if abs(goal - self.motion.x) < self.motion.size * 0.5:  # at the edge: the other way
             goal, y = self._within(2 * self.motion.x - x, self.motion.y)
         self.motion.look(1 if goal > self.motion.x else -1, 0, 0.8)
-        self.motion.hop(goal, y)
+        if rolling:
+            self.motion.roll(goal)
+        else:
+            self.motion.hop(goal, y)
 
     def _plan_wandering(self) -> None:
         least, most = self.config["behaviour"]["wander_every"]
@@ -229,13 +234,17 @@ class App:
             return True
         self._say_next_note()
         if self.motion.mood == "resting":
-            if behaviour["sleep_after"] and now - self._touched > behaviour["sleep_after"] * 60:
+            tired = now - self._touched - behaviour["sleep_after"] * 60 if behaviour["sleep_after"] else -1
+            if tired > YAWNS:
                 self.motion.set_mood("asleep")
                 self.plugins.emit("slept")
+            elif tired > 0:
+                if not self.motion.performing:
+                    self.motion.move("yawn")
             elif now > self._wander_at:
                 self._plan_wandering()
                 if behaviour["wander"] and not self.motion.calm and not self.motion.hopping:
-                    self.hop()
+                    self.hop(rolling=self.motion.random.random() < 0.35)
         return True
 
     def timer(self, seconds: float, function: Callable[[], None], again: bool) -> Callable[[], None]:
@@ -287,6 +296,7 @@ class App:
         if self.motion.mood == "asleep":
             self.motion.set_mood("resting")
             self.motion.show("sleepy", 0.9)
+            self.motion.move("stretch")
             self.plugins.emit("woke")
 
     def petted(self) -> None:
@@ -294,7 +304,7 @@ class App:
         if self.doing == "nothing":
             self.motion.show("love", 2.2)
             self.motion.burst("heart", 6)
-            self.motion.bounce(2)
+            self.motion.move("heartbeat")
             self.plugins.emit("petted")
 
     def clicked(self) -> None:
@@ -339,6 +349,7 @@ class App:
     def close_bubble(self) -> None:
         self._hide_at = 0
         self.bubble.read = False
+        self.motion.ceiling = False
         self.bubble.hide()
 
     def escape(self) -> None:
@@ -461,8 +472,7 @@ class App:
         else:
             if worked:
                 self.motion.show("proud", 1.8)
-                self.motion.bounce(2, 10)
-                self.motion.burst("spark", 7)
+                self.motion.move("cheer")
             self._answered(outcome or "Done.")
             self.plugins.emit("answered", outcome)
         if self._reload_wanted:
@@ -483,6 +493,7 @@ class App:
     def _trouble(self, problem: Problem, text: str = "") -> None:
         """Says what went wrong, and offers the one thing that helps."""
         self.motion.show("sad", 2.5)
+        self.motion.move("droop")
         if problem.code in ("no_key", "model_key", "voice_key", "voice_off", "bad_config"):
             self._help(explain(problem), "Open settings", self.open_settings)
         else:
@@ -674,7 +685,7 @@ class App:
                 self.note(install.set_shortcuts(config), "happy", "shortcut")
             except Problem as problem:
                 self.note(problem.detail, "sad", "shortcut")
-        self.motion.bounce()
+        self.motion.move("nod")
         self._mention_unknown_settings()
 
     def _plugins_saved(self) -> None:
@@ -707,6 +718,8 @@ class App:
             "ask": lambda: self._asked_from_outside(str(request["text"])),
             "face": lambda: self._make_face(str(request["name"]), float(request.get("seconds") or 3)),
             "hop": lambda: self.hop(request.get("x")),
+            "roll": lambda: self.hop(request.get("x"), rolling=True),
+            "move": lambda: self._do_move(str(request["name"])),
             "bounce": lambda: self.motion.bounce(int(request.get("times") or 2)),
             "burst": lambda: self.motion.burst(str(request.get("kind") or "spark")),
             "plugins": self.plugins.report,
@@ -730,6 +743,12 @@ class App:
             raise Problem("bad_command", f"I have no face called {name}. There are {', '.join(FACES)}.")
         self.wake()
         self.motion.show(name, seconds)
+
+    def _do_move(self, name: str) -> None:
+        if name not in MOVES:
+            raise Problem("bad_command", f"I have no move called {name}. There are {', '.join(MOVES)}.")
+        self.wake()
+        self.motion.move(name)
 
     def _reload_from_outside(self) -> str:
         if self.doing != "nothing":

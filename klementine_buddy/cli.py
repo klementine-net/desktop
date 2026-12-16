@@ -25,7 +25,9 @@ Her body:
   klementine say TEXT [FACE]  show a note in her bubble
   klementine face NAME [SECONDS]
                               {faces}
-  klementine hop [X]          hop somewhere near, or to this pixel of the screen's width
+  klementine move NAME        one of her animations, also the ones in plugins; her own are
+                              {moves}
+  klementine hop | roll [X]   go somewhere near, or to this pixel of the screen's width
   klementine bounce [TIMES]
   klementine burst [KIND]     let some spark, heart, note or drop fly
 
@@ -62,7 +64,8 @@ def _act(arguments: list[str]) -> int:
     text = " ".join(rest)
     if do in ("-h", "--help", "help"):
         from .face import FACES
-        print(HELP.format(faces=_wrapped(", ".join(FACES), 30)), end="")
+        from .moves import MOVES
+        print(HELP.format(faces=_wrapped(", ".join(FACES), 30), moves=_wrapped(", ".join(MOVES), 30)), end="")
     elif do == "--version":
         print(f"klementine {__version__}")
     elif do == "inside":  # only the launcher calls this: she, without anyone who would start her again
@@ -81,8 +84,10 @@ def _act(arguments: list[str]) -> int:
         send("say", text=" ".join(rest), face=face)
     elif do == "face" and rest:
         send("face", name=rest[0], seconds=_number(rest[1]) if len(rest) > 1 else 3)
-    elif do == "hop":
-        send("hop", x=_number(rest[0]) if rest else None)
+    elif do == "move" and rest:
+        send("move", name=rest[0])
+    elif do in ("hop", "roll"):
+        send(do, x=_number(rest[0]) if rest else None)
     elif do == "bounce":
         send("bounce", times=int(_number(rest[0])) if rest else 2)
     elif do == "burst":
