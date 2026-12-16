@@ -2,7 +2,7 @@
 
 `Motion.step(dt)` advances her by a fraction of a second; `Motion.draw(ctx)` paints her where she is.
 It knows nothing about windows, so the same code runs on the desktop, in the tests and in
-tools/film.py, which renders it frame by frame.
+tools/render.py, which renders it frame by frame.
 """
 
 from __future__ import annotations

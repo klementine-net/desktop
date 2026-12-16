@@ -7,8 +7,8 @@ it. What she can't do yet, she can write for herself.
 ![Her faces: one orange shape that becomes a triangle to think, a square to work, a heart when you pet her](docs/faces.png)
 
 > [!WARNING]
-> Early development. It is tested with scripted models, a real GNOME 46 desktop and a generated
-> voice; not yet in long everyday use, and not yet with every model and microphone. She runs commands
+> Early development. So far she is tested in a nested GNOME 46 session, with scripted models and a
+> generated voice: not yet in everyday use, nor with a real model or microphone. She runs commands
 > on your computer with your rights. By default she shows you each one and waits.
 
 ## Start
