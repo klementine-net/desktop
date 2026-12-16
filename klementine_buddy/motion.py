@@ -245,9 +245,10 @@ class Motion:
                           takes=max(0.9, abs(x - self.x) / ROLL_SPEED))
 
     def bounce(self, times: int = 1, height: float = 14) -> None:
-        """Hops on the spot."""
+        """Hops on the spot, lower every time, until it can't be seen any more."""
         if not self.calm and not self.hopping:
-            self._hops = [(self.x, self.y, height * 0.6 ** i) for i in range(times)]
+            heights = [height * 0.6 ** i for i in range(min(times, 20))]
+            self._hops = [(self.x, self.y, high) for high in heights if high > 0.015 * self.size]
 
     def grab(self) -> None:
         self._hops, self._hop, self._roll, self._along = [], None, None, 0.0
@@ -413,7 +414,7 @@ class Motion:
         if bounces:  # straight out of a landing: from as low as that took her
             low = self.squash.value
         # While she pushes off, her head speeds up to just what it does in the air.
-        push = 2 * (long - low) / (speed / self.size)
+        push = min(0.14, 2 * (long - low) / (speed / self.size))
         self._land_softly(False)
         return dict(x0=self.x, y0=self.y, x1=x, y1=y, fall=fall, speed=speed, across=across, takes=up + down, at=0.0,
                     gather=0.0 if bounces else GATHER, push=push, low=low, long=long)

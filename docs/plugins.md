@@ -51,7 +51,7 @@ in a plugin may take long: use `her.background` for a download or a slow command
 | `her.face(name, seconds=2.5)` | Makes a face for a while. |
 | `her.move(name)` | Does one of her moves, or one of yours. |
 | `her.hop(x=None)`, `her.roll(x=None)` | Goes somewhere near, or to this pixel of the screen's width. |
-| `her.bounce(times=1)` | Hops on the spot. |
+| `her.bounce(times=1)` | Hops on the spot, lower every time. |
 | `her.burst(kind="spark", count=6)` | Lets some `spark`, `heart`, `note` or `drop` fly. |
 | `her.background(function, then=None)` | Runs something slow, then gives its result to `then` on the main thread. |
 

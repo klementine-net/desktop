@@ -101,6 +101,12 @@ class Moving(unittest.TestCase):
         between = [i for i in ground if min(feet[:i + 1]) < her.y and min(feet[i:]) < her.y]
         self.assertTrue(5 <= len(between) <= 16, len(between))  # down and up again, without a pause
 
+    def test_many_bounces_come_to_an_end(self):
+        her = self.her()
+        her.bounce(1000)
+        self.run_for(her, 4)
+        self.assertEqual((her.hopping, her.lift), (False, 0))
+
     def test_a_hop_in_a_move_ends_where_the_next_begins(self):
         from klementine_buddy.moves import Pose
         def at(t, height=34, room=200):
