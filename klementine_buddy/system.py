@@ -1,0 +1,204 @@
+"""Everything that is different from one system to the next. The rest of her is the same code everywhere.
+
+She lives on Linux, where all of this is in use. What says "mac" or "windows" was written from the
+source of GTK and the manuals of the two systems, on a Linux computer, and has never run. `klementine
+doctor` finds out what is true on yours; INSTALL.md says what to do about it. Corrections belong here.
+"""
+
+from __future__ import annotations
+
+import os
+import platform
+import shutil
+import signal
+import subprocess
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from .problem import Problem
+
+if TYPE_CHECKING:
+    from gi.repository import Gdk, Gtk
+
+# Every system is one of three: whatever is neither a Mac nor Windows draws through X11, like Linux.
+NAME = {"darwin": "mac", "win32": "windows"}.get(sys.platform, "linux")
+
+
+def described() -> str:
+    """The system in a person's words: "Ubuntu 24.04.1 LTS"."""
+    if NAME == "mac":
+        return f"macOS {platform.mac_ver()[0]}"
+    if NAME == "windows":
+        return f"Windows {platform.release()}, where bash is the one of MSYS2"
+    try:
+        return platform.freedesktop_os_release()["PRETTY_NAME"]
+    except (OSError, KeyError):
+        return platform.system()
+
+
+# ---- windows -----------------------------------------------------------------------------------
+
+
+def for_windows() -> dict[str, str]:
+    """What has to be in the environment before GTK is imported."""
+    return {"GDK_BACKEND": "x11"} if NAME == "linux" else {}  # the only way to place herself, see window.py
+
+
+def choose_display() -> None:
+    """Before GTK is imported: says which windows she uses. Raises Problem when there can be none."""
+    os.environ.update(for_windows())
+    if NAME == "linux" and not os.environ.get("DISPLAY"):
+        raise Problem("no_display", "There is no X display. On a Wayland desktop she needs XWayland.")
+
+
+def kind_of_window() -> Gdk.WindowTypeHint:
+    """For both of her windows: in front, in no list of windows, and without a shadow."""
+    from gi.repository import Gdk
+    # macOS gives a UTILITY window a shadow and hides it whenever another program is in front. Of the
+    # kinds without either, only TOOLBAR may have the keyboard (gdk/quartz/gdkwindow-quartz.c).
+    return Gdk.WindowTypeHint.TOOLBAR if NAME == "mac" else Gdk.WindowTypeHint.UTILITY
+
+
+def take_keyboard(window: Gtk.Window) -> None:
+    """Gives the keyboard to this window, because the person asked for it."""
+    if NAME == "linux":
+        import gi
+        gi.require_version("GdkX11", "3.0")
+        from gi.repository import GdkX11
+        # The server's own time, so that GNOME does not take this for a window pushing in.
+        window.present_with_time(GdkX11.x11_get_server_time(window.get_window()))
+        window.get_window().focus(GdkX11.x11_get_server_time(window.get_window()))
+    else:
+        from gi.repository import Gdk
+        window.present()
+        window.get_window().raise_()  # on Windows this is what asks for the foreground
+        window.get_window().focus(Gdk.CURRENT_TIME)
+
+
+def prefers_dark() -> bool:
+    """Whether the person has chosen a dark desktop."""
+    if NAME == "mac":
+        return subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"], capture_output=True).stdout.strip() == b"Dark"
+    if NAME == "windows":
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as key:
+                return winreg.QueryValueEx(key, "AppsUseLightTheme")[0] == 0
+        except OSError:
+            return False
+    from gi.repository import Gio
+    source = Gio.SettingsSchemaSource.get_default()  # asking for a schema that is missing ends the program
+    schema = source and source.lookup("org.gnome.desktop.interface", True)
+    return bool(schema and schema.has_key("color-scheme")
+                and Gio.Settings.new("org.gnome.desktop.interface").get_string("color-scheme") == "prefer-dark")
+
+
+def open_text(file: Path) -> None:
+    """Opens a file in the person's editor."""
+    if NAME == "mac":
+        subprocess.Popen(["open", "-t", str(file)])
+    elif NAME == "windows":
+        subprocess.Popen(["notepad.exe", str(file)])
+    else:
+        from gi.repository import Gio
+        Gio.AppInfo.launch_default_for_uri(file.as_uri(), None)
+
+
+# ---- programs ----------------------------------------------------------------------------------
+
+_NO_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def apart() -> dict[str, Any]:
+    """For Popen: a program that outlives this one, or that can be ended together with its children."""
+    if NAME == "windows":
+        return {"creationflags": _NO_CONSOLE | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
+    return {"start_new_session": True}
+
+
+def quietly() -> dict[str, Any]:
+    """For Popen: a small helper that must not open a console."""
+    return {"creationflags": _NO_CONSOLE} if NAME == "windows" else {}
+
+
+def end(process: subprocess.Popen) -> None:
+    """Ends a program that was started with `apart()`, and everything it started."""
+    if NAME == "windows":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, **quietly())
+        return
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def last_words() -> list[int]:
+    """The signals that ask her to leave."""
+    return [getattr(signal, name) for name in ("SIGTERM", "SIGINT", "SIGHUP") if hasattr(signal, name)]
+
+
+def bash() -> str:
+    """The bash her commands run in."""
+    if NAME != "windows":
+        return "bash"
+    # By its bare name, Windows would find the one of WSL first, which is another computer. Hers
+    # belongs to the MSYS2 her Python comes from: C:/msys64/ucrt64/bin/python.exe.
+    found = Path(sys.executable).resolve().parents[2] / "usr/bin/bash.exe"
+    if not found.exists():
+        raise Problem("no_shell", f"There is no {found}. She needs the Python and the bash of MSYS2, see INSTALL.md.")
+    return str(found)
+
+
+def around_bash(environment: dict[str, str], own: Path) -> dict[str, str]:
+    """What the shell has to find in its environment; `own` is the folder with her own command."""
+    paths = [environment.get("PATH", "")]
+    if NAME == "mac":  # a program that starts with the desktop is not told about Homebrew
+        paths += ["/opt/homebrew/bin", "/usr/local/bin"]
+    changed = {**environment, "PATH": os.pathsep.join([*paths, str(own)])}
+    if NAME == "windows":  # without these, MSYS2 forgets the PATH, the folder and where home is
+        changed.update(MSYSTEM="UCRT64", MSYS2_PATH_TYPE="inherit", CHERE_INVOKING="1", HOME=str(Path.home()))
+    return changed
+
+
+def microphone() -> list[str]:
+    """Writes raw 16-bit, 16 kHz, mono samples to its output until it is stopped."""
+    raw = ["-t", "raw", "-e", "signed-integer", "-b", "16", "-r", "16000", "-c", "1", "-"]
+    return {
+        "linux": ["arecord", "--quiet", "--file-type", "raw", "--format", "S16_LE", "--rate", "16000", "--channels", "1"],
+        "mac": ["rec", "-q", *raw],
+        "windows": ["sox", "-q", "-t", "waveaudio", "default", *raw],
+    }[NAME]
+
+
+# ---- herself -----------------------------------------------------------------------------------
+
+
+def starter(launcher: Path) -> list[str]:
+    """The beginning of a command line that runs her launcher."""
+    if NAME == "linux":
+        return [str(launcher)]  # its first line names the Python that has GTK
+    silent = Path(sys.executable).with_name("pythonw.exe")  # on Windows: the one without a console
+    return [str(silent) if NAME == "windows" and silent.exists() else sys.executable, str(launcher)]
+
+
+def own_command(launcher: Path, data: Path) -> Path:
+    """The file to run as `klementine`. Where the launcher cannot be it, small ones are written that call it."""
+    if NAME == "linux":
+        return launcher
+    folder = data / "bin"
+    files = {folder / "klementine": f'#!/bin/sh\nexec "{Path(sys.executable).as_posix()}" "{launcher.as_posix()}" "$@"\n'}
+    if NAME == "windows":
+        files[folder / "klementine.cmd"] = f'@chcp 65001 >nul\r\n@"{sys.executable}" "{launcher}" %*\r\n'
+    folder.mkdir(parents=True, exist_ok=True)
+    for file, text in files.items():
+        if not file.exists() or file.read_bytes() != text.encode():
+            file.write_bytes(text.encode())
+            file.chmod(0o755)
+    return folder / "klementine"
+
+
+def found(program: str) -> str | None:
+    """Where a program is, looked up the way her own commands would find it."""
+    return shutil.which(program, path=around_bash(dict(os.environ), Path()).get("PATH"))

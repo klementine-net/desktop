@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from . import __version__
+from . import system
 from .config import SOURCE, Config, data_dir
 from .problem import Problem
 from .remote import is_there, send
@@ -37,6 +38,7 @@ What she runs on:
   klementine plugins          every plugin, whether it runs, and what is wrong with it
   klementine reload           check her source and restart her into it
   klementine check            only the check
+  klementine doctor [ears]    try out what she needs from this computer; with "ears" also the microphone
   klementine settings         the path of the settings file
 
 On your desktop:
@@ -103,6 +105,9 @@ def _act(arguments: list[str]) -> int:
     elif do in ("check", "reload"):
         _check()
         print(send("reload") if do == "reload" else "The source is fine.")
+    elif do == "doctor":
+        from .doctor import doctor
+        return doctor(with_ears=rest[:1] == ["ears"])
     elif do == "settings":
         from .config import write_first_config
         print(write_first_config())
@@ -132,8 +137,8 @@ def _number(text: str) -> float:
 def _start() -> None:
     """Starts her apart from this terminal and waits until she is there."""
     data_dir().mkdir(parents=True, exist_ok=True)
-    subprocess.Popen([str(LAUNCHER), "run"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True)
+    subprocess.Popen([*system.starter(LAUNCHER), "run"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, **system.apart())
     for _ in range(100):
         time.sleep(0.1)
         if is_there():
@@ -142,10 +147,7 @@ def _start() -> None:
 
 
 def _inside() -> int:
-    os.environ["GDK_BACKEND"] = "x11"  # the only way to place herself and to stay in front, see window.py
-    if not os.environ.get("DISPLAY"):
-        print("There is no X display. On a Wayland desktop she needs XWayland.", file=sys.stderr)
-        return 1
+    system.choose_display()
     import gi
     gi.require_version("Gdk", "3.0")
     gi.require_version("Gtk", "3.0")
@@ -160,7 +162,7 @@ def _inside() -> int:
 def _check() -> None:
     done = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1])\n"
                            "from klementine_buddy.check import check; check()", str(SOURCE)],
-                          capture_output=True, text=True, timeout=120, env={**os.environ, "GDK_BACKEND": "x11"})
+                          capture_output=True, text=True, timeout=120, env={**os.environ, **system.for_windows()}, **system.quietly())
     if done.returncode:
         raise Problem("bad_source", (done.stdout + done.stderr).strip()[-4000:])
 
@@ -170,7 +172,7 @@ def _look(files: list[str]) -> int:
     target = os.environ.get("KLEMENTINE_LOOK")
     if not target:
         raise Problem("bad_command", "`klementine look` shows an image to the model, so it only works in her own commands.")
-    with open(target, "a") as file:
+    with open(target, "a", encoding="utf-8") as file:
         for name in files:
             path = Path(name).resolve()
             if not path.is_file():

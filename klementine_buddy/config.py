@@ -7,6 +7,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from . import system
 from .problem import Problem
 
 # Where her source is. A copy of the last version that worked (see the launcher) still names the original.
@@ -28,7 +29,8 @@ def data_dir() -> Path:
 
 
 def socket_path() -> Path:
-    return Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "klementine-buddy.sock"
+    fallback = f"/run/user/{os.getuid()}" if system.NAME == "linux" else data_dir()
+    return Path(os.environ.get("XDG_RUNTIME_DIR") or fallback) / "klementine-buddy.sock"
 
 
 def config_path() -> Path:

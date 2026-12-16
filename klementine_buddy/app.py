@@ -22,7 +22,7 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import install, voice  # noqa: E402
+from . import install, system, voice  # noqa: E402
 from .config import Config, config_dir, config_path, data_dir, write_first_config  # noqa: E402
 from .face import FACES  # noqa: E402
 from .moves import MOVES  # noqa: E402
@@ -144,8 +144,11 @@ class App:
         self._watch(config_dir(), "config.toml", self._settings_saved)
         self._watch(self.config.plugins_dir(), "", self._plugins_saved)
         GLib.timeout_add(500, self._every_half_second)
-        for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, number, lambda: self.quit() or False)
+        for number in system.last_words():
+            if hasattr(GLib, "unix_signal_add"):
+                GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, number, lambda: self.quit() or False)
+            else:  # looked at between two turns of the main loop, and she has one every half second
+                signal.signal(number, lambda *_: self.quit())
         GLib.timeout_add(700, lambda: self._greet(trouble) and False)
 
     def run(self) -> int:
@@ -341,7 +344,7 @@ class App:
         except Problem:
             return "What can I do?"
         keys = self.config["shortcut"]["call"]
-        return f"Type, or {install.readable(keys)} to talk" if keys and install.is_installed() else "What can I do?"
+        return f"Type, or {install.readable(keys)} to talk" if keys and install.can_set_shortcuts() and install.is_installed() else "What can I do?"
 
     def _open(self, with_keyboard: bool) -> None:
         self.body.wake_up()
@@ -609,7 +612,8 @@ class App:
             self._write_state(offered=True)
             self.motion.show("laughing", 1.5)
             keys = install.readable(self.config["shortcut"]["call"])
-            self._help(f"Hi, I'm {self.config['name']}. Shall I move in? I'd start with your desktop, and {keys} would call me. "
+            called = f", and {keys} would call me" if install.can_set_shortcuts() else ""
+            self._help(f"Hi, I'm {self.config['name']}. Shall I move in? I'd start with your desktop{called}. "
                        "You can undo it with `klementine uninstall`.", "Move in", self.move_in)
         else:
             self._mention_unknown_settings()
@@ -635,7 +639,7 @@ class App:
 
     def open_settings(self) -> None:
         self.close_bubble()
-        Gio.AppInfo.launch_default_for_uri(write_first_config().as_uri(), None)
+        system.open_text(write_first_config())
 
     def _be_calm_or_not(self) -> None:
         self.motion.calm = self.config["behaviour"]["calm"] or not Gtk.Settings.get_default().props.gtk_enable_animations

@@ -77,8 +77,9 @@ api_key_env = ""
 language = ""
 # For engine = "command"; {file} is a 16 kHz mono WAV.
 command = ["whisper-cli", "--no-prints", "--no-timestamps", "--language", "auto", "--model", "~/models/ggml-small.bin", "--file", "{file}"]
-# Must write raw 16-bit, 16 kHz, mono samples to its output until it is stopped.
-recorder = ["arecord", "--quiet", "--file-type", "raw", "--format", "S16_LE", "--rate", "16000", "--channels", "1"]
+# A program that writes raw 16-bit, 16 kHz, mono samples to its output until it is stopped.
+# Empty: arecord on Linux, SoX on macOS and Windows.
+recorder = []
 # Seconds of quiet after which she stops listening, and the longest she listens.
 silence = 1.4
 longest = 60

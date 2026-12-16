@@ -1,8 +1,9 @@
 """Her two windows: her body, which never takes the keyboard, and the bubble, which does.
 
 They are two because of the focus: closing the bubble gives the keyboard back to whatever you were
-writing in. Both go through X11 (XWayland on a Wayland desktop), because GNOME lets no Wayland
-window place itself or stay in front. GTK 3 and not 4 for the same reason: 4 has neither call.
+writing in. On Linux both go through X11 (XWayland on a Wayland desktop), because GNOME lets no
+Wayland window place itself or stay in front. GTK 3 and not 4 for the same reason: 4 has neither call.
+What another system wants differently is in system.py.
 """
 
 from __future__ import annotations
@@ -18,10 +19,10 @@ import gi
 
 gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
-gi.require_version("GdkX11", "3.0")
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402
+from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
+from . import system  # noqa: E402
 from .face import rgb  # noqa: E402
 from .motion import Motion  # noqa: E402
 
@@ -117,7 +118,7 @@ class Body(Gtk.Window):
     """The window she is drawn in. It moves with her; only her body catches the mouse."""
 
     def __init__(self, motion: Motion, name: str):
-        super().__init__(title=name, type_hint=Gdk.WindowTypeHint.UTILITY)
+        super().__init__(title=name, type_hint=system.kind_of_window())
         _transparent(self)
         self.set_accept_focus(False)
         self.set_focus_on_map(False)
@@ -282,7 +283,7 @@ class Bubble(Gtk.Window):
     """
 
     def __init__(self, name: str, theme: str):
-        super().__init__(title=name, type_hint=Gdk.WindowTypeHint.UTILITY)
+        super().__init__(title=name, type_hint=system.kind_of_window())
         _transparent(self)
         self.view = ""
         self._beside: tuple[Motion, Gdk.Rectangle] | None = None
@@ -311,10 +312,7 @@ class Bubble(Gtk.Window):
 
     def set_theme(self, theme: str) -> None:
         if theme == "auto":
-            try:
-                dark = Gio.Settings.new("org.gnome.desktop.interface").get_string("color-scheme") == "prefer-dark"
-            except GLib.Error:
-                dark = False
+            dark = system.prefers_dark()
         else:
             dark = theme == "dark"
         self.colours = DARK if dark else LIGHT
@@ -419,6 +417,9 @@ class Bubble(Gtk.Window):
             self.action.grab_focus()
         elif view == "listening":
             self.stop.grab_focus()
+        self.scroll.set_can_focus(view != "working")  # so that the first Tab there finds Stop
+        if self.get_focus() and not self.get_focus().is_visible():
+            self.set_focus(None)
         self._refit()
 
     def show_menu(self, entries: list[tuple[str, Callable[[], None]]]) -> None:
@@ -492,9 +493,7 @@ class Bubble(Gtk.Window):
         self.set_focus_on_map(with_keyboard)
         self.show()
         if with_keyboard:
-            # The server's own time, so that GNOME does not take this for a window pushing in.
-            self.present_with_time(GdkX11.x11_get_server_time(self.get_window()))
-            self.get_window().focus(GdkX11.x11_get_server_time(self.get_window()))
+            system.take_keyboard(self)
         self._reshape()
 
     def stand_by(self, motion: Motion, area: Gdk.Rectangle) -> None:

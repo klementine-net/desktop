@@ -31,7 +31,8 @@ def supervise() -> int:
             child.send_signal(number)
         else:
             sys.exit(0)
-    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+    goodbyes = [getattr(signal, name) for name in ("SIGTERM", "SIGINT", "SIGHUP") if hasattr(signal, name)]  # Windows has no SIGHUP
+    for number in goodbyes:
         signal.signal(number, pass_on)
 
     root, crashes = source, 0
@@ -55,7 +56,7 @@ def supervise() -> int:
                     next_good.rename(good)
                 code = child.wait()
         lived = time.monotonic() - started
-        if code in (0, -signal.SIGTERM, -signal.SIGINT, -signal.SIGHUP):
+        if code == 0 or -code in goodbyes:
             return 0
         if code == RELOAD:
             root, crashes = source, 0
@@ -70,6 +71,8 @@ def supervise() -> int:
 
 
 if __name__ == "__main__":
+    if sys.version_info < (3, 11) or sys.platform in ("cygwin", "msys"):
+        sys.exit(f"{sys.executable} is not a Python she can use. INSTALL.md says which one is.")
     if sys.argv[1:2] == ["run"]:
         sys.exit(supervise())
     sys.path.insert(0, str(HERE))

@@ -11,13 +11,11 @@ import base64
 import fnmatch
 import json
 import os
-import signal
 import subprocess
-import tempfile
 import time
 from pathlib import Path
 
-from . import models
+from . import models, system
 from .config import SOURCE, Config, config_dir, config_path, data_dir
 from .models import Cancel, Cancelled
 from .problem import Problem
@@ -111,8 +109,9 @@ class Harness:
             name=self.config["name"],
             approval="They see each command and allow it or not." if self.config["terminal"]["ask"]
             else "Commands run at once; nobody is asked first.",
-            transcript=self.transcript, notes=self.notes, config=config_path(),
-            plugins=self.config.plugins_dir(), source=SOURCE)
+            system=system.described(), **{name: Path(path).as_posix() for name, path in dict(
+                transcript=self.transcript, notes=self.notes, config=config_path(),
+                plugins=self.config.plugins_dir(), source=SOURCE).items()})
         if self.knows:
             text += "\n\nFrom your plugins:\n" + "\n".join(f"- {line}" for line in self.knows)
         if self.notes.exists():
@@ -186,30 +185,33 @@ class Harness:
         outputs = self.folder / "outputs"
         outputs.mkdir(exist_ok=True)
         file = outputs / f"{time.time_ns()}.txt"
-        with tempfile.NamedTemporaryFile("r", prefix="klementine-look-") as look:
-            hidden = (*self.config["terminal"]["hide"], *self.config.key_names("model"), *self.config.key_names("voice"))
-            env = {name: value for name, value in os.environ.items()
-                   if not any(fnmatch.fnmatchcase(name.upper(), pattern.upper()) for pattern in hidden)}
-            env.update(KLEMENTINE_LOOK=look.name, PATH=f"{env.get('PATH', '')}:{SOURCE}")
-            started = time.monotonic()
-            with open(os.open(file, os.O_WRONLY | os.O_CREAT, 0o600), "wb") as sink:
-                process = subprocess.Popen(
-                    ["bash", "-lc", command], cwd=Path(self.config["terminal"]["folder"]).expanduser(), env=env,
-                    stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT, start_new_session=True)
-                self.cancel.while_running(lambda: _end(process))
-                try:
-                    code: int | None = process.wait(timeout)
-                    ending = f"[exit {code}, {time.monotonic() - started:.1f} s]"
-                except subprocess.TimeoutExpired:
-                    _end(process)
-                    process.wait()
-                    code, ending = None, f"[stopped after {timeout} s]"
-                finally:
-                    self.cancel.while_running(None)
-            if self.cancel.thrown:
-                code, ending = None, STOPPED
-            for line in look.read().splitlines():
+        look = file.with_suffix(".look")  # `klementine look` writes into it which images she wants to see
+        hidden = (*self.config["terminal"]["hide"], *self.config.key_names("model"), *self.config.key_names("voice"))
+        env = {name: value for name, value in os.environ.items()
+               if not any(fnmatch.fnmatchcase(name.upper(), pattern.upper()) for pattern in hidden)}
+        env = system.around_bash(env, system.own_command(SOURCE / "klementine", data_dir()).parent)
+        env["KLEMENTINE_LOOK"] = str(look)
+        started = time.monotonic()
+        with open(os.open(file, os.O_WRONLY | os.O_CREAT, 0o600), "wb") as sink:
+            process = subprocess.Popen(
+                [system.bash(), "-lc", command], cwd=Path(self.config["terminal"]["folder"]).expanduser(), env=env,
+                stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT, **system.apart())
+            self.cancel.while_running(lambda: system.end(process))
+            try:
+                code: int | None = process.wait(timeout)
+                ending = f"[exit {code}, {time.monotonic() - started:.1f} s]"
+            except subprocess.TimeoutExpired:
+                system.end(process)
+                process.wait()
+                code, ending = None, f"[stopped after {timeout} s]"
+            finally:
+                self.cancel.while_running(None)
+        if self.cancel.thrown:
+            code, ending = None, STOPPED
+        if look.exists():
+            for line in look.read_text("utf-8").splitlines():
                 pictures.append(_picture(Path(line)))
+            look.unlink()
         text = file.read_text("utf-8", "replace").rstrip()
         limit = self.config["terminal"]["output_limit"]
         if len(text) > limit:
@@ -305,13 +307,6 @@ def _picture(path: Path) -> dict:
     except (OSError, ValueError) as exc:
         return {"type": "text", "text": f"[{path} cannot be shown: {exc}]"}
     return {"type": "image", "source": {"type": "base64", "media_type": kind, "data": base64.b64encode(data).decode()}}
-
-
-def _end(process: subprocess.Popen) -> None:
-    try:
-        os.killpg(process.pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        pass
 
 
 def explain(problem: Problem) -> str:

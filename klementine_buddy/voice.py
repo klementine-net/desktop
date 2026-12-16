@@ -15,6 +15,7 @@ from array import array
 from pathlib import Path
 from typing import Callable
 
+from . import system
 from .config import Config
 from .problem import Problem
 
@@ -44,6 +45,7 @@ class Recorder:
         self.config, self.on_level = config, on_level
         self._stop = threading.Event()
         self.cancelled = False
+        self.loudest = 0  # the loudest sample, of 32768
 
     def stop(self) -> None:
         self._stop.set()
@@ -55,10 +57,12 @@ class Recorder:
     def record(self, file: Path) -> None:
         """Blocks until it is over, and writes a WAV. Raises Problem when there is nothing in it."""
         voice = self.config["voice"]
+        program, *options = voice["recorder"] or system.microphone()
         try:
-            source = subprocess.Popen(voice["recorder"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            source = subprocess.Popen([system.found(program) or program, *options], stdin=subprocess.DEVNULL,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, **system.quietly())
         except OSError as exc:
-            raise Problem("voice_microphone", f"I can't start {voice['recorder'][0]}: {exc.strerror}.") from exc
+            raise Problem("voice_microphone", f"I can't start {program}: {exc.strerror}.") from exc
         samples = array("h")
         listener = Endpoint(voice["silence"])
         try:
@@ -68,6 +72,7 @@ class Recorder:
                     break
                 part = array("h", chunk[:len(chunk) // 2 * 2])
                 samples.extend(part)
+                self.loudest = max(self.loudest, max(part), -min(part))
                 over = listener.hear(part)
                 self.on_level(listener.level)
                 if over:
@@ -137,7 +142,7 @@ def _by_command(config: Config, file: Path) -> str:
     command = [str(Path(part).expanduser()) if part.startswith("~") else part.replace("{file}", str(file))
                for part in config["voice"]["command"]]
     try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=180)
+        done = subprocess.run(command, capture_output=True, text=True, timeout=180, **system.quietly())
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise Problem("voice_failed", f"{command[0]} did not work: {exc}") from exc
     if done.returncode:

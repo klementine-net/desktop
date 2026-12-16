@@ -1,16 +1,23 @@
-"""Moving in: the `klementine` command, an entry among the apps, the start with the desktop and the
-shortcut. Every step can run again without harm, and `uninstall` takes all of it back."""
+"""Moving in: the `klementine` command, the start with the desktop, and where there is one, an entry
+among the apps and the shortcut. Every step can run again without harm, and `uninstall` takes all of
+it back.
+
+`_places` says what there is on each system and `_contents` what is in it. The Mac and Windows ones
+have never run, see system.py.
+"""
 
 from __future__ import annotations
 
 import os
-import shutil
+import plistlib
 from pathlib import Path
 
+from . import system
 from .config import SOURCE, Config, config_dir, data_dir
 from .problem import Problem
 
 APP = "net.klementine.buddy"
+LAUNCHER = SOURCE / "klementine"
 KEYS = "org.gnome.settings-daemon.plugins.media-keys"
 OWN = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/klementine-buddy-"
 SCHEMAS = (KEYS, "org.gnome.desktop.wm.keybindings", "org.gnome.shell.keybindings", "org.gnome.mutter.keybindings",
@@ -19,6 +26,14 @@ SCHEMAS = (KEYS, "org.gnome.desktop.wm.keybindings", "org.gnome.shell.keybinding
 
 def _places() -> dict[str, Path]:
     home = Path.home()
+    if system.NAME == "mac":
+        return {
+            "command": home / ".local/bin/klementine",
+            "autostart": home / f"Library/LaunchAgents/{APP}.plist",
+        }
+    if system.NAME == "windows":
+        roaming = Path(os.environ.get("APPDATA") or home / "AppData/Roaming")
+        return {"autostart": roaming / "Microsoft/Windows/Start Menu/Programs/Startup/Klementine.cmd"}
     share = Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share")
     config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config")
     return {
@@ -30,11 +45,28 @@ def _places() -> dict[str, Path]:
 
 
 def is_installed() -> bool:
-    return _places()["app"].exists()
+    places = _places()
+    return places.get("app", places["autostart"]).exists()
+
+
+def _contents(name: str) -> dict[str, bytes]:
+    """What goes into the places that are files of ours."""
+    if system.NAME == "mac":
+        return {"autostart": plistlib.dumps({
+            "Label": APP, "ProgramArguments": [*system.starter(LAUNCHER), "run"], "RunAtLoad": True,
+            "LimitLoadToSessionType": "Aqua", "ProcessType": "Interactive"})}
+    if system.NAME == "windows":
+        start = " ".join(f'"{part}"' for part in system.starter(LAUNCHER)).replace("%", "%%")
+        return {"autostart": f'@chcp 65001 >nul\r\n@start "" {start} run\r\n'.encode()}
+    return {
+        "icon": Path(__file__).with_name("icon.svg").read_bytes(),
+        "app": _entry(name, "start").encode(),
+        "autostart": _entry(name, "run").encode(),
+    }
 
 
 def _entry(name: str, command: str) -> str:
-    launcher = str(SOURCE / "klementine").replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`").replace("%", "%%")
+    launcher = str(LAUNCHER).replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`").replace("%", "%%")
     return (f"[Desktop Entry]\nType=Application\nName={name}\nComment=A companion you can talk to\n"
             f'Exec="{launcher}" {command}\nIcon={APP}\nTerminal=false\nCategories=Utility;\n'
             f"StartupNotify=false\nStartupWMClass={APP}\n")
@@ -45,19 +77,18 @@ def install(config: Config) -> str:
     places = _places()
     for place in places.values():
         place.parent.mkdir(parents=True, exist_ok=True)
-    command, launcher = places["command"], SOURCE / "klementine"
-    others = command.exists() and command.resolve() != launcher.resolve() and not command.is_symlink()
-    if not others:
-        command.unlink(missing_ok=True)
-        command.symlink_to(launcher)
-    shutil.copyfile(Path(__file__).with_name("icon.svg"), places["icon"])
-    places["app"].write_text(_entry(config["name"], "start"))
-    places["autostart"].write_text(_entry(config["name"], "run"))
-    for folder in (places["app"].parent, places["icon"].parents[2]):
-        os.utime(folder)  # the desktop looks at the folder's time to notice a new app and its icon
     said = ["I live here now, and I start with your desktop."]
-    if others:
+    command, own = places.get("command"), system.own_command(LAUNCHER, data_dir())
+    if command and command.exists() and command.resolve() != own.resolve() and not command.is_symlink():
         said.append(f"{command} is another program, so I left it alone.")
+    elif command:
+        command.unlink(missing_ok=True)
+        command.symlink_to(own)
+    for name, content in _contents(config["name"]).items():
+        places[name].write_bytes(content)
+    if "app" in places:
+        for folder in (places["app"].parent, places["icon"].parents[2]):
+            os.utime(folder)  # the desktop looks at the folder's time to notice a new app and its icon
     try:
         said.append(set_shortcuts(config))
     except Problem as problem:
@@ -68,10 +99,11 @@ def install(config: Config) -> str:
 def uninstall() -> str:
     """Takes back what `install` did. What she knows and your settings stay."""
     places = _places()
-    if places["command"].is_symlink() and places["command"].resolve() == (SOURCE / "klementine").resolve():
-        places["command"].unlink()
-    for name in ("app", "icon", "autostart"):
-        places[name].unlink(missing_ok=True)
+    command, own = places.pop("command", None), system.own_command(LAUNCHER, data_dir())
+    if command and command.is_symlink() and command.resolve() == own.resolve():
+        command.unlink()
+    for place in places.values():
+        place.unlink(missing_ok=True)
     try:
         _write_shortcuts({})
     except Problem:
@@ -105,12 +137,23 @@ def set_shortcuts(config: Config) -> str:
     return " ".join(f"{readable(keys)} {'calls me' if act == 'call' else 'makes me listen'}." for act, keys in wanted.items())
 
 
+def can_set_shortcuts() -> bool:
+    try:
+        _gio()
+        return True
+    except Problem:
+        return False
+
+
 def _gio():
+    run = f"{system.own_command(LAUNCHER, data_dir())} call"
+    if system.NAME != "linux":
+        raise Problem("no_shortcut_here", f"I can't set a shortcut here myself. INSTALL.md says how to give one this command: {run}")
     import gi
     from gi.repository import Gio
     source = Gio.SettingsSchemaSource.get_default()
     if not source or not source.lookup(KEYS, True) or "custom-keybindings" not in source.lookup(KEYS, True).list_keys():
-        raise Problem("no_shortcut_here", f"Shortcuts I can set myself need GNOME. In your desktop's settings, let a shortcut run: {SOURCE / 'klementine'} call")
+        raise Problem("no_shortcut_here", f"Shortcuts I can set myself need GNOME. In your desktop's settings, let a shortcut run: {run}")
     return Gio, source
 
 
@@ -122,7 +165,7 @@ def _write_shortcuts(wanted: dict[str, str]) -> None:
         path = f"{OWN}{act}/"
         own = Gio.Settings.new_with_path(f"{KEYS}.custom-keybinding", path)
         own.set_string("name", "Klementine" if act == "call" else "Klementine listens")
-        own.set_string("command", f"'{SOURCE / 'klementine'}' {act}")
+        own.set_string("command", f"'{LAUNCHER}' {act}")
         own.set_string("binding", accelerator)
         paths.append(path)
     if paths != keys.get_strv("custom-keybindings"):
