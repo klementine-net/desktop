@@ -56,7 +56,8 @@ new_after = 240
 
 [shortcut]
 # Calls her from anywhere. While her field is open and empty, the same keys make her listen.
-# GNOME's notation: "<Control>space", "<Super>k", "<Control><Alt>c" ...
+# GNOME's notation: "<Control>space", "<Super>k", "<Control><Alt>c" ... Only in GNOME she can set it
+# herself; for other desktops, macOS and Windows see INSTALL.md.
 call = "<Control>space"
 # Makes her listen right away. Empty: no second shortcut.
 talk = ""

@@ -1,14 +1,15 @@
 # Klementine, on your desktop
 
-A companion for Ubuntu. She is one flat shape with a face: she hops around on your desktop, and
-when you call her with a shortcut, you type or say what you want. She has a terminal, so she can do
-it. What she can't do yet, she can write for herself.
+A companion for Ubuntu, prepared for macOS and Windows. She is one flat shape with a face: she hops
+around on your desktop, and when you call her with a shortcut, you type or say what you want. She has
+a terminal, so she can do it. What she can't do yet, she can write for herself.
 
 ![Her faces: one orange shape that becomes a triangle to think, a square to work, a heart when you pet her](docs/faces.png)
 
 > [!WARNING]
 > Early development. So far she is tested in a nested GNOME 46 session, with scripted models and a
-> generated voice: not yet in everyday use, nor with a real model or microphone. She runs commands
+> generated voice: not yet in everyday use, nor with a real model or microphone. On macOS and Windows
+> she has never run ([what that means](#on-a-mac-on-windows-or-anywhere-else)). She runs commands
 > on your computer with your rights. By default she shows you each one and waits.
 
 ## Start
@@ -32,6 +33,18 @@ among your apps, and `Ctrl+Space` calls her. `klementine uninstall` takes all of
 Then she needs a key to think with. "Open settings" takes you to the file: put your key into
 `api_key` under `[model]` and save. She notices.
 
+## On a Mac, on Windows, or anywhere else
+
+The whole of her is in this folder, with a page for the agent you already use. Open the folder with it
+and say:
+
+> Read INSTALL.md and bring Klementine to this computer.
+
+[INSTALL.md](INSTALL.md) tells it what she needs, what has to be true at the end, what it has to ask
+you first, and where to put something right. `klementine doctor` tries out on your computer what she
+needs from it. The parts for macOS and Windows are written, but nobody has started them yet: you would
+be the first, and something will probably need a correction.
+
 ## With her
 
 - **The shortcut** opens her field. Press it again while the field is empty and she listens; stop
@@ -40,8 +53,8 @@ Then she needs a key to think with. "Open settings" takes you to the file: put y
   Stroke her with the pointer and see.
 - **Before a command** she shows it. *Run* allows this one, *Run all* the rest of this request, *No*
   tells her to find another way.
-- **From a terminal**: `klementine say "Dinner!"`, `klementine hop`, `klementine -p "which process uses
-  port 3000"`. `klementine --help` has the rest.
+- **From a terminal**: `klementine say "Dinner!"`, `klementine move dance`, `klementine -p "which
+  process uses port 3000"`. `klementine --help` has the rest.
 
 `Ctrl+Space` is free in GNOME, but not everywhere: VS Code, JetBrains and Emacs use it, and they stop
 seeing it once it is hers. Any other keys go into `[shortcut]`, for example `call = "<Super>k"`.
@@ -77,15 +90,16 @@ about 330 lines. What is added for a desktop is that a person may be asked first
 
 She changes herself in two ways:
 
-- **Plugins.** One Python file each, live when saved: a reminder, a command, a hat, a new shape.
+- **Plugins.** One Python file each, live when saved: a reminder, a command, a hat, a new shape, a dance.
   [docs/plugins.md](docs/plugins.md) is the whole interface, for you and for her.
 - **Her own source.** It is a git repository she may edit. `klementine reload` checks the change and
   restarts her into it. If she does not come up, the launcher starts the last version that did, and
   she tells you.
 
 It is plain Python with GTK 3 and nothing to install from PyPI, so that she can read and change all of
-it. She is an X11 window (through XWayland), because GNOME lets no Wayland window place itself or stay
-in front; on a scaled screen she can look a little soft.
+it. On Linux she is an X11 window (through XWayland), because GNOME lets no Wayland window place itself
+or stay in front; on a scaled screen she can look a little soft. What other systems want differently
+is in one file, [`system.py`](klementine_buddy/system.py).
 
 ## What to know before you let her
 

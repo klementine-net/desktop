@@ -1,7 +1,8 @@
 # Agents: klementine.buddy
 
-Klementine as a desktop companion for Ubuntu. Read README.md first. If you are her, working on your
-own source: this is you, and `klementine reload` is how a change becomes real.
+Klementine as a desktop companion, at home on Ubuntu. Read README.md first. If you are to bring her to
+a computer, go to INSTALL.md. If you are her, working on your own source: this is you, and
+`klementine reload` is how a change becomes real.
 
 | File | What it is |
 | --- | --- |
@@ -11,16 +12,21 @@ own source: this is you, and `klementine reload` is how a change becomes real.
 | `harness.py`, `models.py`, `prompt.md` | The loop, the two model APIs, her prompt. No GTK in here. |
 | `face.py` | How she looks: shapes, faces, and `draw`. No time, no state. |
 | `motion.py` | How she moves. No windows: the tests and `tools/render.py` run the same code. |
+| `moves.py`, `worn.py` | Her animations, each a function of time, and what sits on her head. |
 | `window.py` | Her two windows, the body and the bubble. |
 | `plugins.py`, `docs/plugins.md` | What a plugin may do. The two change together. |
-| `voice.py`, `remote.py`, `install.py` | The microphone, the socket, moving in and out. |
+| `voice.py`, `remote.py`, `install.py` | The microphone, the door for `klementine ...`, moving in and out. |
+| `system.py` | Everything that differs between Linux, macOS and Windows. |
 | `check.py` | What has to work before `klementine reload` restarts her. |
+| `doctor.py`, `INSTALL.md` | What she needs from a computer, and how she comes to another one. |
 | `config.toml` | Every setting with its default and its explanation. The only place for defaults. |
 
 ## Rules
 
-- **Standard library and what Ubuntu brings along**, run with `/usr/bin/python3`. No PyPI: she has to
-  be able to change herself without installing anything.
+- **Standard library and GTK 3**, on Ubuntu with `/usr/bin/python3`. No PyPI: she has to be able to
+  change herself without installing anything.
+- **Ask `system.NAME` only in `system.py`**, and for the places in `install.py` and `config.py`. What has
+  never run says so, there and in the table of INSTALL.md; whoever runs it changes both.
 - **She is flat.** One shape in one colour and a face in another. No shadow, no gradient, no outline.
   What she throws is a piece of her, in her colour. What she is doing is the shape she takes; a new
   state gets a shape and a face, not an icon.

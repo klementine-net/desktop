@@ -41,7 +41,8 @@ CODES = {
     "seen": "what only eyes can check",
 }
 QUESTIONS = (
-    "Start her with `klementine`. Is there nothing around her but your desktop: no box, no border, no shadow?",
+    "Start her with `klementine`. Does she stand at the lower right of the screen, and does `klementine hop` move her?",
+    "Is there nothing around her but your desktop: no box, no border, no shadow?",
     "Click right beside her. Does the click reach what is behind her?",
     "Put another window where she stands. Does she stay in front of it?",
     "Write something in another program, run `klementine call` from a shortcut, press Escape. Were you able "

@@ -1,8 +1,9 @@
 """Everything that is different from one system to the next. The rest of her is the same code everywhere.
 
 She lives on Linux, where all of this is in use. What says "mac" or "windows" was written from the
-source of GTK and the manuals of the two systems, on a Linux computer, and has never run. `klementine
-doctor` finds out what is true on yours; INSTALL.md says what to do about it. Corrections belong here.
+source of GTK and the manuals of the two systems, and only rehearsed on Linux: it has never run on a
+real one. `klementine doctor` finds out what is true on yours; INSTALL.md says what to do about it.
+Corrections belong here.
 """
 
 from __future__ import annotations
