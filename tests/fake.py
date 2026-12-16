@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -13,7 +14,7 @@ class Server:
     """Answers each request with the next entry of `script` and keeps the requests.
 
     An entry is text; ("bash", command) for a call; (status, body) for a refusal; or a list of text
-    and calls for one answer with several blocks.
+    and calls for one answer with several blocks. A float before an entry is a pause.
     """
 
     def __init__(self, *script):
@@ -37,6 +38,9 @@ class Server:
                 request = json.loads(body)
                 outer.requests.append(request)
                 entry = outer.script.pop(0)
+                if isinstance(entry, float):  # a pause before the first byte
+                    time.sleep(entry)
+                    entry = outer.script.pop(0)
                 if isinstance(entry, tuple) and isinstance(entry[0], int):
                     self.answer(entry[0], "application/json", json.dumps(entry[1]).encode())
                     return

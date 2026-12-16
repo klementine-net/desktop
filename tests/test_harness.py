@@ -94,6 +94,14 @@ class Turns(OwnFolders):
         her.turn("again", Someone())  # the conversation is still one the server takes
         self.assertIn(STOPPED, self.results(self.server.requests[1])[0])
 
+    def test_the_person_stops_her_before_the_model_says_anything(self):
+        her = self.harness(20.0, "too late")
+        threading.Timer(0.4, lambda: her.cancel.throw()).start()
+        started = time.monotonic()
+        with self.assertRaises(Cancelled):
+            her.turn("go", Someone())
+        self.assertLess(time.monotonic() - started, 2)
+
     def test_long_output_is_cut_and_kept(self):
         her = self.harness("unused")
         her.config["terminal"]["output_limit"] = 100

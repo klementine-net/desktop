@@ -1,0 +1,108 @@
+# Klementine, on your desktop
+
+A companion for Ubuntu. She is one flat shape with a face: she hops around on your desktop, and
+when you call her with a shortcut, you type or say what you want. She has a terminal, so she can do
+it. What she can't do yet, she can write for herself.
+
+![Her faces: one orange shape that becomes a triangle to think, a square to work, a heart when you pet her](docs/faces.png)
+
+> [!WARNING]
+> Early development. It is tested with scripted models, a real GNOME 46 desktop and a generated
+> voice; not yet in long everyday use, and not yet with every model and microphone. She runs commands
+> on your computer with your rights. By default she shows you each one and waits.
+
+## Start
+
+Ubuntu 24.04 with GNOME has everything she needs; there is nothing to build and nothing to download
+besides this folder. On a smaller system:
+
+```bash
+sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 alsa-utils
+```
+
+In this folder:
+
+```bash
+./klementine
+```
+
+She pops up and asks whether she may move in. If you let her, she starts with your desktop, appears
+among your apps, and `Ctrl+Space` calls her. `klementine uninstall` takes all of that back.
+
+Then she needs a key to think with. "Open settings" takes you to the file: put your key into
+`api_key` under `[model]` and save. She notices.
+
+## With her
+
+- **The shortcut** opens her field. Press it again while the field is empty and she listens; stop
+  talking and she starts. `Escape` closes the bubble, and the keyboard goes back to where you were.
+- **A click** does the same as the shortcut, a **right-click** opens her menu. Drag her anywhere.
+  Stroke her with the pointer and see.
+- **Before a command** she shows it. *Run* allows this one, *Run all* the rest of this request, *No*
+  tells her to find another way.
+- **From a terminal**: `klementine say "Dinner!"`, `klementine hop`, `klementine -p "which process uses
+  port 3000"`. `klementine --help` has the rest.
+
+`Ctrl+Space` is free in GNOME, but not everywhere: VS Code, JetBrains and Emacs use it, and they stop
+seeing it once it is hers. Any other keys go into `[shortcut]`, for example `call = "<Super>k"`.
+She tells you if your desktop uses them already.
+
+## Settings
+
+Everything is in one file, `~/.config/klementine-buddy/config.toml`, and every setting is explained in
+it. Save it and the change is there: her size and colours, the model, the shortcut, how often she
+wanders, when she sleeps.
+
+**Any model.** `provider = "anthropic"` speaks to Claude. `provider = "openai"` speaks to every server
+with OpenAI's chat completions, so also OpenRouter, Mistral, Groq, or Ollama on your own computer:
+
+```toml
+[model]
+provider = "openai"
+name = "qwen3:14b"
+api_base = "http://localhost:11434/v1"
+```
+
+**Your voice** becomes text on the server you name in `[voice]`, or with a program on your own computer
+(`engine = "command"`, for example whisper.cpp). Anthropic has no service for it, so with Claude alone
+you need a second key to talk to her.
+
+## How she works
+
+She has one tool: `bash`. The idea is from Microsoft's
+[Freehand](https://github.com/microsoft/FreeHand) ([paper](https://arxiv.org/abs/2612.02442)): instead
+of many tools and rules, the model gets a shell, its own transcript as a file it may edit, and a meter
+that shows the length, the time and the cost. The loop is [`harness.py`](klementine_buddy/harness.py),
+about 330 lines. What is added for a desktop is that a person may be asked first.
+
+She changes herself in two ways:
+
+- **Plugins.** One Python file each, live when saved: a reminder, a command, a hat, a new shape.
+  [docs/plugins.md](docs/plugins.md) is the whole interface, for you and for her.
+- **Her own source.** It is a git repository she may edit. `klementine reload` checks the change and
+  restarts her into it. If she does not come up, the launcher starts the last version that did, and
+  she tells you.
+
+It is plain Python with GTK 3 and nothing to install from PyPI, so that she can read and change all of
+it. She is an X11 window (through XWayland), because GNOME lets no Wayland window place itself or stay
+in front; on a scaled screen she can look a little soft.
+
+## What to know before you let her
+
+- Nothing holds her commands back: no sandbox, your rights. That is what makes her useful, and why
+  `terminal.ask` is on. Turn it off only if you would give the same terminal to a stranger who is
+  mostly right.
+- What a command prints goes to the model you chose. Environment variables that look like secrets are
+  kept from her commands (`terminal.hide`); files are not.
+- A page or a file she reads can contain instructions meant for her. Look at the commands.
+- Conversations stay on your computer, in `~/.local/share/klementine-buddy`. There is no telemetry.
+
+## Contributing
+
+`/usr/bin/python3 -m unittest` runs the tests; they need no key and open no window. [AGENTS.md](AGENTS.md)
+says how the code is organised. The idea of a character on the desktop you can talk to is an old one;
+[Felix Rieseberg's Clippy](https://github.com/felixrieseberg/clippy) is a lovely homage to it and where this began.
+
+This project is built openly with AI: Claude writes most of the code, a person decides and reviews.
+
+MIT, see [LICENSE](LICENSE).

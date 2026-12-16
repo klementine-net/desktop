@@ -7,6 +7,7 @@ this file without installing anything.
 
 from __future__ import annotations
 
+import http.client
 import json
 import random
 import socket
@@ -179,20 +180,12 @@ def _events(url: str, headers: dict, body: dict, cancel: Cancel) -> Iterator[dic
         url, json.dumps(body).encode(),
         {"content-type": "application/json", "accept": "text/event-stream", "user-agent": "klementine-buddy", **headers})
     try:
-        response = urllib.request.urlopen(request, timeout=600)
-    except urllib.error.HTTPError as exc:
-        with exc:
-            raise Rejected(exc.code, exc.read().decode("utf-8", "replace"), exc.headers.get("retry-after")) from exc
-
-    def hang_up() -> None:
         try:
-            response.fp.raw._sock.shutdown(socket.SHUT_RDWR)
-        except (AttributeError, OSError):
-            pass  # already over
-
-    with response:
-        cancel.while_running(hang_up)
-        try:
+            response = _opener(cancel).open(request, timeout=600)
+        except urllib.error.HTTPError as exc:
+            with exc:
+                raise Rejected(exc.code, exc.read().decode("utf-8", "replace"), exc.headers.get("retry-after")) from exc
+        with response:
             for line in response:
                 cancel.check()
                 if not line.startswith(b"data:"):
@@ -200,9 +193,36 @@ def _events(url: str, headers: dict, body: dict, cancel: Cancel) -> Iterator[dic
                 data = line[5:].strip()
                 if data and data != b"[DONE]":
                     yield json.loads(data)
-            cancel.check()
-        finally:
-            cancel.while_running(None)
+        cancel.check()
+    finally:
+        cancel.while_running(None)
+
+
+def _opener(cancel: Cancel) -> urllib.request.OpenerDirector:
+    """Like urlopen, but `cancel` can hang up as soon as the line is open: a model may think for
+    minutes before it sends its first byte."""
+    def watched(kind: type) -> type:
+        class Connection(kind):  # type: ignore[misc]
+            def connect(self) -> None:
+                super().connect()
+                line = self.sock
+
+                def hang_up() -> None:
+                    try:
+                        socket.socket.shutdown(line, socket.SHUT_RDWR)
+                    except OSError:
+                        pass  # already over
+                cancel.while_running(hang_up)
+        return Connection
+
+    class Http(urllib.request.HTTPHandler):
+        def http_open(self, request: urllib.request.Request) -> http.client.HTTPResponse:
+            return self.do_open(watched(http.client.HTTPConnection), request)
+
+    class Https(urllib.request.HTTPSHandler):
+        def https_open(self, request: urllib.request.Request) -> http.client.HTTPResponse:
+            return self.do_open(watched(http.client.HTTPSConnection), request)
+    return urllib.request.build_opener(Http, Https)
 
 
 # ---- Anthropic --------------------------------------------------------------------------------

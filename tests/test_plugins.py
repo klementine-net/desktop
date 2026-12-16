@@ -1,5 +1,6 @@
 import os
 import random
+import re
 import time
 import unittest
 import unittest.mock
@@ -9,7 +10,7 @@ import cairo
 from klementine_buddy import face
 from klementine_buddy.config import Config, data_dir
 from klementine_buddy.motion import Motion
-from klementine_buddy.plugins import Plugins
+from klementine_buddy.plugins import EVENTS, Her, Plugins
 
 from .fake import OwnFolders
 
@@ -112,6 +113,20 @@ class PluginFiles(OwnFolders):
                 self.assertTrue(plugin.about)
                 self.app.motion.draw(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 100, 100)))
                 self.assertEqual(plugin.trouble, "")
+
+    def test_the_guide_is_right(self):
+        from klementine_buddy.config import SOURCE
+        guide = (SOURCE / "docs/plugins.md").read_text()
+        for number, code in enumerate(re.findall(r"```python\n(.*?)```", guide, re.S)):
+            with self.subTest(code.split("\n")[0]):
+                plugin = self.save(f"guide{number}", code)[0]
+                self.app.motion.draw(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 100, 100)))
+                self.assertEqual(plugin.trouble, "")
+        told = set(re.findall(r"`her\.(\w+)", guide))
+        there = {name for name in dir(Her) if not name.startswith("_")} - {"leave"} | {"name"}
+        self.assertLessEqual(told, there)
+        self.assertLessEqual(there - told - {"name"}, set(), "not in the guide")
+        self.assertEqual(set(re.findall(r"^\| `(\w+)`(?:, `\w+`)? \|", guide, re.M)) | {"woke"}, set(EVENTS))
 
 
 if __name__ == "__main__":

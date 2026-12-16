@@ -1,0 +1,50 @@
+# Agents: klementine.buddy
+
+Klementine as a desktop companion for Ubuntu. Read README.md first. If you are her, working on your
+own source: this is you, and `klementine reload` is how a change becomes real.
+
+| File | What it is |
+| --- | --- |
+| `klementine` | The launcher. It keeps her running, starts her again, and falls back to the last version that worked. It imports nothing of hers for that: if it breaks, nothing catches her. |
+| `cli.py` | Every `klementine ...` command. `klementine call` runs at each press of the shortcut, so nothing slow is imported at the top. |
+| `app.py` | Puts everything together on GTK's main loop. Other threads come back through `on_main`. |
+| `harness.py`, `models.py`, `prompt.md` | The loop, the two model APIs, her prompt. No GTK in here. |
+| `face.py` | How she looks: shapes, faces, and `draw`. No time, no state. |
+| `motion.py` | How she moves. No windows: the tests and `tools/render.py` run the same code. |
+| `window.py` | Her two windows, the body and the bubble. |
+| `plugins.py`, `docs/plugins.md` | What a plugin may do. The two change together. |
+| `voice.py`, `remote.py`, `install.py` | The microphone, the socket, moving in and out. |
+| `check.py` | What has to work before `klementine reload` restarts her. |
+| `config.toml` | Every setting with its default and its explanation. The only place for defaults. |
+
+## Rules
+
+- **Standard library and what Ubuntu brings along**, run with `/usr/bin/python3`. No PyPI: she has to
+  be able to change herself without installing anything.
+- **She is flat.** One shape in one colour and a face in another. No shadow, no gradient, no outline.
+  What she throws is a piece of her, in her colour. What she is doing is the shape she takes; a new
+  state gets a shape and a face, not an icon.
+- **The bubble never takes the keyboard by itself.** Only a shortcut or a click gives it to her.
+- **Nothing runs unasked** while `terminal.ask` is on, and a key that was meant for something else must
+  not be able to allow a command (the buttons wait a moment).
+- **Problems have codes** (`problem.py`). Branch on the code, never on the words; a code is never renamed.
+- **Plugins depend on `Her`.** Add to it, do not change what is there.
+- **What you do to the desktop can be undone** by `klementine uninstall`, and running it twice is harmless.
+- Her name is Klementine. Nothing private goes in here: no keys, no paths of your own computer.
+
+## Checks
+
+```bash
+/usr/bin/python3 -m unittest
+```
+
+```bash
+./klementine check
+```
+
+The tests use folders of their own and a model that plays a script. Look at her too: `tools/render.py`
+renders faces and scenes without a window, and a test of the real windows belongs in a nested desktop
+(`gnome-shell --headless --wayland --virtual-monitor 1600x1000` on its own D-Bus), not on the one
+somebody is working on.
+
+Commits go to `main`, with a gitmoji and a sentence that says what is different now.
