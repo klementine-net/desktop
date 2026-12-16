@@ -349,7 +349,7 @@ class Motion:
     @property
     def _raise(self) -> float:
         """How far a move lifts her, in her own units."""
-        return min(self._body["lift"], 24) if self.ceiling else self._body["lift"]
+        return min(self._body["lift"], 10) if self.ceiling else self._body["lift"]
 
     @property
     def _unsettled(self) -> bool:

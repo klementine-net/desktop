@@ -158,7 +158,7 @@ class Moving(unittest.TestCase):
         her.move("cheer")
         for _ in range(70):
             her.step(1 / 60)
-            self.assertLessEqual(her._raise, 24)
+            self.assertLessEqual(her._raise, 10)
 
     def test_rolls_far_and_hops_near(self):
         her = self.her()
