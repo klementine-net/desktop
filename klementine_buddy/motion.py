@@ -414,7 +414,7 @@ class Motion:
         if bounces:  # straight out of a landing: from as low as that took her
             low = self.squash.value
         # While she pushes off, her head speeds up to just what it does in the air.
-        push = min(0.14, 2 * (long - low) / (speed / self.size))
+        push = min(0.2, 2 * (long - low) / (speed / self.size))
         self._land_softly(False)
         return dict(x0=self.x, y0=self.y, x1=x, y1=y, fall=fall, speed=speed, across=across, takes=up + down, at=0.0,
                     gather=0.0 if bounces else GATHER, push=push, low=low, long=long)
