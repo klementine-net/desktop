@@ -1,0 +1,36 @@
+"""What went wrong, for a program and for a person."""
+
+from __future__ import annotations
+
+
+class Problem(Exception):
+    """A failure with a `code` that never changes and a `detail` a person can read.
+
+    Code branches on `code` only. The wording of `detail` is free to change. Every code there is:
+    """
+
+    CODES = {
+        "bad_command": "the command line or the socket got something it does not know",
+        "bad_config": "config.toml cannot be read, or a setting has the wrong type",
+        "bad_source": "her own source does not pass its check, so she did not restart into it",
+        "model_busy": "the model's server is overloaded or limits the rate, after every retry",
+        "model_declined": "the model declined to answer",
+        "model_key": "the model's server does not accept the key",
+        "model_rejected": "the model's server refuses the request for another reason",
+        "model_unreachable": "no connection to the model's server",
+        "no_key": "there is no key for the model",
+        "no_shortcut_here": "this desktop has no shortcuts she can set",
+        "not_running": "she is not on the desktop",
+        "shortcut_taken": "the desktop uses these keys already",
+        "voice_failed": "the voice could not be turned into text",
+        "voice_key": "there is no key for the voice, or it is not accepted",
+        "voice_microphone": "nothing can be recorded",
+        "voice_off": "the voice is switched off",
+        "voice_silent": "nothing was said",
+    }
+
+    def __init__(self, code: str, detail: str):
+        assert code in self.CODES, code
+        super().__init__(detail)
+        self.code = code
+        self.detail = detail

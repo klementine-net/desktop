@@ -1,0 +1,749 @@
+"""Klementine on the desktop: puts her body, her bubble, the harness, the voice and the plugins
+together. Everything here runs on GTK's main loop; only a turn, a recording and a plugin's
+background work have threads of their own, and they come back through `on_main`."""
+
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import queue
+import signal
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+import gi
+
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
+
+from . import install, voice  # noqa: E402
+from .config import Config, config_dir, config_path, data_dir, write_first_config  # noqa: E402
+from .face import FACES  # noqa: E402
+from .harness import Harness, Person, explain  # noqa: E402
+from .models import Cancelled  # noqa: E402
+from .motion import Motion  # noqa: E402
+from .plugins import Plugins  # noqa: E402
+from .problem import Problem  # noqa: E402
+from .remote import Ears  # noqa: E402
+from .window import Body, Bubble  # noqa: E402
+
+RELOAD = 75  # the exit code that asks the launcher to start her again
+NOTE_STAYS = 12  # seconds
+
+
+def on_main(function: Callable[..., Any], *args: Any) -> None:
+    """Runs it on the main loop, from any thread."""
+    GLib.idle_add(lambda: function(*args) and False)
+
+
+def wait_for_main(function: Callable[[], Any]) -> Any:
+    """Runs it on the main loop and returns its result; what it raises is raised here."""
+    done: queue.Queue = queue.Queue()
+
+    def run() -> bool:
+        try:
+            done.put((function(), None))
+        except Exception as exc:  # handed over to the thread that asked
+            done.put((None, exc))
+        return False
+    GLib.idle_add(run)
+    result, trouble = done.get(timeout=30)
+    if trouble:
+        raise trouble
+    return result
+
+
+class Desk(Person):
+    """The person at this desktop, as the harness sees them, from the thread of a turn."""
+
+    def __init__(self, app: "App"):
+        self.app = app
+        self.answers: queue.Queue[str] = queue.Queue()
+        self.commands = 0
+
+    def approve(self, command: str, why: str) -> str:
+        on_main(self.app.ask_first, command, why)
+        return self.answers.get()
+
+    def thinking(self) -> None:
+        on_main(self.app.show_thinking)
+
+    def running(self, command: str, why: str) -> None:
+        self.commands += 1
+        on_main(self.app.show_running, why or command.strip().split("\n")[0])
+
+    def ran(self, command: str, code: int | None) -> None:
+        on_main(self.app.plugins.emit, "ran", command, code)
+
+    def words(self, text: str) -> None:
+        on_main(self.app.show_words, text)
+
+
+class App:
+    """`doing` is what she is busy with, exactly one of: "nothing", "listening" (the microphone is
+    on), "hearing" (the voice becomes text), "turn" (she works on a request)."""
+
+    def __init__(self) -> None:
+        self.data = data_dir()
+        self.data.mkdir(parents=True, exist_ok=True)
+        write_first_config()
+        trouble = None
+        try:
+            self.config = Config.load()
+        except Problem as problem:
+            self.config, trouble = Config(), problem
+        look = self.config["look"]
+        self.motion = Motion(look["size"], {"body": look["body"], "ink": look["ink"]})
+        self.body = Body(self.motion, self.config["name"])
+        self.bubble = Bubble(self.config["name"], look["theme"])
+        self.harness = Harness(self.config)
+        self.plugins = Plugins(self)
+        self.doing = "nothing"
+        self.person: Desk | None = None
+        self.recorder: voice.Recorder | None = None
+        self.code = 0
+        self._words, self._fresh, self._showing = "", True, 0
+        self._waiting: list[str] = []  # requests that came while she was busy
+        self._notes: list[tuple[str, str, str]] = []  # about what, the text, the face
+        self._noted = ""  # what the note in the bubble is about
+        self._action: Callable[[], None] = lambda: None
+        self._hide_at = 0.0
+        self._touched = time.monotonic()  # when you last had to do with her
+        self._wander_at = 0.0
+        self._reload_wanted = False
+        self._watched: list[Gio.FileMonitor] = []
+        self._settling: dict[str, int] = {}
+
+        body, bubble = self.body, self.bubble
+        body.on_click, body.on_menu, body.on_pet, body.on_near = self.clicked, self.open_menu, self.petted, self.wake
+        body.on_moved = self._bubble_follows
+        bubble.on_send, bubble.on_listen, bubble.on_escape = self.send, self.listen, self.escape
+        bubble.on_stop, bubble.on_left, bubble.on_answer = self.stop, self._left, self.answer
+        bubble.on_action = lambda: self._action()
+        self._be_calm_or_not()
+        Gtk.Settings.get_default().connect("notify::gtk-enable-animations", lambda *_: self._be_calm_or_not())
+        body.get_screen().connect("monitors-changed", lambda *_: self._stay_on_screen())
+        body.get_screen().connect("size-changed", lambda *_: self._stay_on_screen())
+
+        self.state = self._read_state()
+        self._take_place()
+        self._plan_wandering()
+        self.motion.appear()
+        body.show()
+        self.ears = Ears(self._remote)
+        self.plugins.sync()
+        self._watch(config_dir(), "config.toml", self._settings_saved)
+        self._watch(self.config.plugins_dir(), "", self._plugins_saved)
+        GLib.timeout_add(500, self._every_half_second)
+        for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, number, lambda: self.quit() or False)
+        GLib.timeout_add(700, lambda: self._greet(trouble) and False)
+
+    def run(self) -> int:
+        Gtk.main()
+        return self.code
+
+    def quit(self, code: int = 0) -> None:
+        self.code = code
+        self._write_state(x=self.motion.x, y=self.motion.y)
+        self.ears.close()
+        if self.recorder:
+            self.recorder.cancel()
+        if self.person:
+            self.stop()
+        Gtk.main_quit()
+
+    # ---- what she keeps between two starts -----------------------------------------------------
+
+    def _read_state(self) -> dict:
+        try:
+            state = json.loads((self.data / "state.json").read_text())
+            return state if isinstance(state, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _write_state(self, **changes: Any) -> None:
+        self.state.update(changes)
+        (self.data / "state.json").write_text(json.dumps(self.state))
+
+    # ---- where she is --------------------------------------------------------------------------
+
+    def _area(self) -> Gdk.Rectangle:
+        """The usable part of the screen she stands on."""
+        display = self.body.get_display()
+        return display.get_monitor_at_point(round(self.motion.x), round(self.motion.y - 10)).get_workarea()
+
+    def _take_place(self) -> None:
+        display = self.body.get_display()
+        area = (display.get_primary_monitor() or display.get_monitor(0)).get_workarea()
+        room = self.motion.size * 1.2
+        start = {"left": area.x + room, "center": area.x + area.width / 2}.get(
+            self.config["window"]["start"], area.x + area.width - room)
+        self.motion.place(self.state.get("x", start), self.state.get("y", area.y + area.height - 8))
+        self._stay_on_screen()
+
+    def _within(self, x: float, y: float) -> tuple[float, float]:
+        area, half = self._area(), self.motion.size * 0.65
+        return (max(area.x + half, min(area.x + area.width - half, x)),
+                max(area.y + 2 * half, min(area.y + area.height - 2, y)))
+
+    def _stay_on_screen(self) -> None:
+        self.motion.place(*self._within(self.motion.x, self.motion.y))
+
+    def _bubble_follows(self) -> None:
+        if self.bubble.get_visible():
+            self.bubble.stand_by(self.motion, self._area())
+
+    def hop(self, x: float | None = None) -> None:
+        """To a spot near by, or to this one."""
+        if x is None:
+            far = self.config["behaviour"]["wander_far"]
+            x = self.motion.x + self.motion.random.choice((-1, 1)) * self.motion.random.uniform(far * 0.3, far)
+        goal, y = self._within(x, self.motion.y)
+        if abs(goal - self.motion.x) < self.motion.size * 0.5:  # at the edge: the other way
+            goal, y = self._within(2 * self.motion.x - x, self.motion.y)
+        self.motion.look(1 if goal > self.motion.x else -1, 0, 0.8)
+        self.motion.hop(goal, y)
+
+    def _plan_wandering(self) -> None:
+        least, most = self.config["behaviour"]["wander_every"]
+        self._wander_at = time.monotonic() + self.motion.random.uniform(least, most)
+
+    # ---- time ----------------------------------------------------------------------------------
+
+    def _every_half_second(self) -> bool:
+        now, behaviour = time.monotonic(), self.config["behaviour"]
+        if self._hide_at and now > self._hide_at:
+            if self.bubble.read or self.bubble.entry.get_text():
+                self._hide_at = now + 5
+            else:
+                self.close_bubble()
+        if self.doing != "nothing" or self.bubble.get_visible():
+            self._touched = now
+            return True
+        self._say_next_note()
+        if self.motion.mood == "resting":
+            if behaviour["sleep_after"] and now - self._touched > behaviour["sleep_after"] * 60:
+                self.motion.set_mood("asleep")
+                self.plugins.emit("slept")
+            elif now > self._wander_at:
+                self._plan_wandering()
+                if behaviour["wander"] and not self.motion.calm and not self.motion.hopping:
+                    self.hop()
+        return True
+
+    def timer(self, seconds: float, function: Callable[[], None], again: bool) -> Callable[[], None]:
+        """Calls it later, once or again and again; returns what stops it."""
+        source = [0]
+
+        def fire() -> bool:
+            function()
+            if not again:
+                source[0] = 0
+            return again
+        source[0] = GLib.timeout_add(max(16, round(seconds * 1000)), fire)
+
+        def undo() -> None:
+            if source[0]:
+                GLib.source_remove(source[0])
+                source[0] = 0
+        return undo
+
+    def daily(self, at: str, function: Callable[[], None]) -> Callable[[], None]:
+        """Calls it every day at "HH:MM", also after the computer slept through a timer."""
+        hour, minute = (int(part) for part in at.split(":"))
+
+        def following(now: datetime.datetime) -> datetime.datetime:
+            today = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            return today if today > now else today + datetime.timedelta(days=1)
+        goal = [following(datetime.datetime.now())]
+
+        def look() -> None:
+            now = datetime.datetime.now()
+            if now >= goal[0]:
+                late = now - goal[0]
+                goal[0] = following(now)
+                if late < datetime.timedelta(minutes=10):
+                    function()
+        return self.timer(5, look, again=True)
+
+    def background(self, function: Callable[[], Any], then: Callable[[Any], None] | None = None) -> None:
+        def run() -> None:
+            result = function()
+            if then:
+                on_main(then, result)
+        threading.Thread(target=run, daemon=True).start()
+
+    # ---- you and her ---------------------------------------------------------------------------
+
+    def wake(self) -> None:
+        self._touched = time.monotonic()
+        if self.motion.mood == "asleep":
+            self.motion.set_mood("resting")
+            self.motion.show("sleepy", 0.9)
+            self.plugins.emit("woke")
+
+    def petted(self) -> None:
+        self.wake()
+        if self.doing == "nothing":
+            self.motion.show("love", 2.2)
+            self.motion.burst("heart", 6)
+            self.motion.bounce(2)
+            self.plugins.emit("petted")
+
+    def clicked(self) -> None:
+        if self.bubble.get_visible() and self.doing != "listening":
+            self.close_bubble()
+        else:
+            self.call()
+
+    def call(self, talk: bool = False) -> None:
+        """The shortcut: opens her field, and from the empty field lets her listen."""
+        self.wake()
+        self.plugins.emit("called")
+        bubble = self.bubble
+        if self.doing == "listening":
+            self.stop()
+        elif self.doing != "nothing":
+            self._open(with_keyboard=True)
+        elif talk or (bubble.get_visible() and bubble.is_active() and bubble.view in ("field", "answer")
+                      and not bubble.entry.get_text()):
+            self.listen()
+        else:
+            if not (bubble.get_visible() and bubble.view == "answer"):
+                bubble.show_view("field")
+            bubble.hint = self._hint()
+            self._hide_at = 0
+            self._open(with_keyboard=True)
+            self.motion.bounce()
+
+    def _hint(self) -> str:
+        try:
+            voice.ready(self.config)
+        except Problem:
+            return "What can I do?"
+        keys = self.config["shortcut"]["call"]
+        return f"Type, or {install.readable(keys)} to talk" if keys and install.is_installed() else "What can I do?"
+
+    def _open(self, with_keyboard: bool) -> None:
+        self.body.wake_up()
+        self.bubble.stand_by(self.motion, self._area())
+        self.bubble.open(with_keyboard)
+
+    def close_bubble(self) -> None:
+        self._hide_at = 0
+        self.bubble.read = False
+        self.bubble.hide()
+
+    def escape(self) -> None:
+        """Escape closes the bubble. A microphone never stays on behind a closed one."""
+        if self.recorder:
+            self.recorder.cancel()
+        self.close_bubble()
+
+    def stop(self) -> None:
+        """The button next to what she does: ends a recording, or the request she works on."""
+        if self.recorder:
+            self.recorder.stop()
+        elif self.person:
+            self.harness.cancel.throw()
+            self.person.answers.put("no")
+
+    def _left(self) -> None:
+        """You went on in another window: an empty field and the menu go away by themselves."""
+        view = self.bubble.view
+        if view == "menu" or view == "field" and not self.bubble.entry.get_text() and self.doing == "nothing":
+            self.close_bubble()
+
+    def open_menu(self) -> None:
+        self.wake()
+        if self.doing != "nothing":
+            self._open(with_keyboard=True)
+            return
+        entries: list[tuple[str, Callable[[], None]]] = [("New conversation", self.new_conversation)]
+        entries += [item for her in self.plugins.running for item in her.menu_items]
+        entries.append(("Settings", self.open_settings))
+        if not install.is_installed():
+            entries.append(("Move in", self.move_in))
+        entries.append(("Quit", self.quit))
+
+        def chosen(function: Callable[[], None]) -> Callable[[], None]:
+            return lambda: (self.close_bubble(), function()) and None
+        self._hide_at = 0
+        self.bubble.show_menu([(label, chosen(function)) for label, function in entries])
+        self._open(with_keyboard=True)
+
+    # ---- a request -----------------------------------------------------------------------------
+
+    def send(self, text: str) -> None:
+        """What you typed, said, or a plugin asked for."""
+        if self.doing != "nothing":
+            self._waiting.append(text)
+            return
+        self.wake()
+        if text.startswith("/"):
+            name, _, rest = text[1:].partition(" ")
+            if name == "new":
+                return self.new_conversation()
+            command = self.plugins.command(name)
+            if command:
+                answer = command(rest.strip())
+                return self._answered(str(answer)) if answer else self.close_bubble()
+        self.plugins.emit("asked", text)
+        self.harness.knows = [line for her in self.plugins.running for line in her.knowledge]
+        self.doing, self.person, self._hide_at = "turn", Desk(self), 0
+        self.bubble.show_view("working", status="Thinking")
+        self.motion.set_mood("thinking")
+        threading.Thread(target=self._turn, args=(text, self.person), daemon=True).start()
+
+    def _turn(self, text: str, person: Desk) -> None:
+        try:
+            answer = self.harness.turn(text, person)
+        except Cancelled:
+            on_main(self._done, None, text)
+        except Problem as problem:
+            on_main(self._done, problem, text)
+        except Exception as exc:
+            print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
+            on_main(self._done, Problem("model_rejected", f"Something went wrong in me: {exc}"), text)
+        else:
+            on_main(self._done, answer, text)
+
+    def ask_first(self, command: str, why: str) -> None:
+        self.motion.set_mood("asking")
+        self._fresh = True
+        self.bubble.show_view("asking", text=why, command=command)
+        self._open(with_keyboard=False)
+
+    def answer(self, answer: str) -> None:
+        if self.person and self.bubble.view == "asking":
+            self.bubble.show_view("working", status="Thinking")
+            self.person.answers.put(answer)
+
+    def show_thinking(self) -> None:
+        self.motion.set_mood("thinking")
+        self._fresh = True  # her next words are a new answer
+        self.bubble.show_view("working", text=self._words, status="Thinking")
+
+    def show_running(self, what: str) -> None:
+        self.motion.set_mood("running")
+        self.bubble.show_view("working", text=self._words, status=what)
+
+    def show_words(self, text: str) -> None:
+        if self._fresh:
+            self._words, self._fresh = "", False
+            self.motion.set_mood("talking")
+        self._words += text
+        self.motion.talk()
+        if not self._showing:  # a few times a second is enough for a label
+            self._showing = GLib.timeout_add(60, self._show_words_now)
+
+    def _show_words_now(self) -> bool:
+        self._showing = 0
+        if self.doing == "turn" and self.bubble.view == "working":
+            self.bubble.say(self._words)
+        return False
+
+    def _done(self, outcome: str | Problem | None, text: str) -> None:
+        worked = self.person is not None and self.person.commands > 0
+        self.doing, self.person, self._words, self._fresh = "nothing", None, "", True
+        self.motion.set_mood("resting")
+        if isinstance(outcome, Problem):
+            self._trouble(outcome, text)
+        elif outcome is None:
+            self._answered("Stopped.", quietly=True)
+        else:
+            if worked:
+                self.motion.show("proud", 1.8)
+                self.motion.bounce(2, 18)
+                self.motion.burst("spark", 7)
+            self._answered(outcome or "Done.")
+            self.plugins.emit("answered", outcome)
+        if self._reload_wanted:
+            self._reload_wanted = False
+            GLib.timeout_add(1500, lambda: self.reload() and False)
+        elif self._waiting:
+            self.send(self._waiting.pop(0))
+
+    def _answered(self, text: str, quietly: bool = False) -> None:
+        if quietly and not self.bubble.get_visible():
+            return
+        self.bubble.show_view("answer", text=text)
+        if not self.bubble.get_visible():
+            self._open(with_keyboard=False)
+        stays = self.config["window"]["answer_stays"]
+        self._hide_at = time.monotonic() + stays if stays else 0
+
+    def _trouble(self, problem: Problem, text: str = "") -> None:
+        """Says what went wrong, and offers the one thing that helps."""
+        self.motion.show("sad", 2.5)
+        if problem.code in ("no_key", "model_key", "voice_key", "voice_off", "bad_config"):
+            self._help(explain(problem), "Open settings", self.open_settings)
+        else:
+            self._answered(explain(problem))
+        if text and not self.bubble.entry.get_text():
+            self.bubble.entry.set_text(text)  # so that nothing you wrote is lost
+            self.bubble.entry.set_position(-1)
+
+    def _help(self, text: str, label: str, action: Callable[[], None]) -> None:
+        self._action, self._hide_at = action, 0
+        self.bubble.show_view("help", text=text, action=label)
+        if not self.bubble.get_visible():
+            self._open(with_keyboard=False)
+
+    def new_conversation(self) -> None:
+        if self.doing != "nothing":
+            self.note("I'm still busy with the last one.")
+            return
+        self.harness.new()
+        self.motion.show("wink", 1.4)
+        self._answered("A fresh start.")
+
+    # ---- the voice -----------------------------------------------------------------------------
+
+    def listen(self) -> None:
+        if self.doing != "nothing":
+            return
+        try:
+            voice.ready(self.config)
+        except Problem as problem:
+            self._trouble(problem)
+            return
+        self.wake()
+        self.doing = "listening"
+        self._hide_at = 0
+        self.recorder = voice.Recorder(self.config, lambda level: setattr(self.motion, "level", level))
+        self.motion.set_mood("listening")
+        self.bubble.show_view("listening", status="Listening")
+        self._open(with_keyboard=True)
+        threading.Thread(target=self._record, args=(self.recorder,), daemon=True).start()
+
+    def _record(self, recorder: voice.Recorder) -> None:
+        with tempfile.TemporaryDirectory(prefix="klementine-voice-") as folder:
+            file = Path(folder) / "voice.wav"
+            try:
+                recorder.record(file)
+                if recorder.cancelled:
+                    on_main(self._heard, "")
+                    return
+                on_main(self._recorded)
+                on_main(self._heard, voice.write_down(self.config, file))
+            except Problem as problem:
+                on_main(self._heard, problem)
+
+    def _recorded(self) -> None:
+        self.doing, self.recorder = "hearing", None
+        self.motion.set_mood("thinking")
+        self.bubble.show_view("working", status="Writing it down")
+        self.bubble.stop.hide()
+
+    def _heard(self, outcome: str | Problem) -> None:
+        self.doing, self.recorder = "nothing", None
+        self.motion.set_mood("resting")
+        if isinstance(outcome, Problem):
+            self._trouble(outcome)
+        elif outcome:
+            self.send(outcome)
+            if self.doing == "turn":
+                self._words = f"“{outcome}”"  # so you see what she understood, until she answers
+                self.bubble.say(self._words)
+        else:
+            self.close_bubble()
+
+    # ---- what she says by herself --------------------------------------------------------------
+
+    def note(self, text: str, face: str = "", about: str = "") -> None:
+        """A word from her that wants no answer. It waits until you two are done. A newer one about
+        the same thing takes the place of an older one."""
+        if about:
+            self.forget(about)
+        self._notes.append((about, text, face))
+        if self.doing == "nothing" and not self.bubble.get_visible():
+            self._say_next_note()
+
+    def forget(self, about: str) -> None:
+        """Takes back what she noted about this: it is settled."""
+        self._notes = [note for note in self._notes if note[0] != about]
+        if self._noted == about and self.bubble.get_visible() and self.bubble.view == "note":
+            self.close_bubble()
+
+    def _say_next_note(self) -> None:
+        if not self._notes:
+            return
+        self._noted, text, face = self._notes.pop(0)
+        self.wake()
+        if face in FACES:
+            self.motion.show(face, 3)
+        self.motion.talk(0.8)
+        self.motion.bounce()
+        self.bubble.show_view("note", text=text)
+        self._open(with_keyboard=False)
+        self._hide_at = time.monotonic() + NOTE_STAYS
+
+    def _greet(self, trouble: Problem | None) -> None:
+        fallback = os.environ.get("KLEMENTINE_FALLBACK")
+        if fallback:
+            self.note(f"My newest version didn't start, so this is the last one that did. Why is in {fallback}.", "sad")
+        elif trouble:
+            self._trouble(trouble)
+        elif not install.is_installed() and not self.state.get("offered"):
+            self._write_state(offered=True)
+            self.motion.show("laughing", 1.5)
+            keys = install.readable(self.config["shortcut"]["call"])
+            self._help(f"Hi, I'm {self.config['name']}. Shall I move in? I'd start with your desktop, and {keys} would call me. "
+                       "You can undo it with `klementine uninstall`.", "Move in", self.move_in)
+        else:
+            self._mention_unknown_settings()
+
+    def _mention_unknown_settings(self) -> None:
+        if self.config.notes:
+            self.note(" ".join(self.config.notes), "curious", "settings")
+
+    def move_in(self) -> None:
+        try:
+            said = install.install(self.config)
+        except Problem as problem:
+            self._trouble(problem)
+            return
+        self.motion.show("love", 2)
+        self.motion.burst("heart", 6)
+        if self.config.key("model") or "://localhost" in self.config["model"]["api_base"]:
+            self._answered(said)
+        else:
+            self._help(said + "\n\nOne thing left: I need a key to think with.", "Open settings", self.open_settings)
+
+    # ---- settings, plugins, source -------------------------------------------------------------
+
+    def open_settings(self) -> None:
+        self.close_bubble()
+        Gio.AppInfo.launch_default_for_uri(write_first_config().as_uri(), None)
+
+    def _be_calm_or_not(self) -> None:
+        self.motion.calm = self.config["behaviour"]["calm"] or not Gtk.Settings.get_default().props.gtk_enable_animations
+
+    def _watch(self, folder: Path, name: str, function: Callable[[], None]) -> None:
+        """Calls it a moment after a file in the folder was saved: editors write in several steps."""
+        folder.mkdir(parents=True, exist_ok=True)
+        monitor = Gio.File.new_for_path(str(folder)).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+
+        def changed(_monitor: Gio.FileMonitor, file: Gio.File, other: Gio.File | None, _event: Gio.FileMonitorEvent) -> None:
+            names = {f.get_basename() for f in (file, other) if f}
+            if name and name not in names:
+                return
+            key = f"{folder}/{name}"
+            if self._settling.get(key):
+                GLib.source_remove(self._settling[key])
+
+            def settled() -> bool:
+                self._settling[key] = 0
+                function()
+                return False
+            self._settling[key] = GLib.timeout_add(250, settled)
+        monitor.connect("changed", changed)
+        self._watched.append(monitor)
+
+    def _settings_saved(self) -> None:
+        try:
+            config = Config.load()
+        except Problem as problem:
+            self.note(problem.detail, "sad", "settings")
+            return
+        self.forget("settings")
+        before, self.config, self.harness.config = self.config, config, config
+        if before.values == config.values:
+            return
+        look = config["look"]
+        self.motion.colours = {"body": look["body"], "ink": look["ink"]}
+        if look["size"] != self.motion.size:
+            self.motion.size = look["size"]
+            self.body.resize_to_her()
+        self.bubble.set_theme(look["theme"])
+        self._be_calm_or_not()
+        self._plan_wandering()
+        self._stay_on_screen()
+        if config["plugins"] != before["plugins"] or config.values.get("plugin") != before.values.get("plugin"):
+            self.plugins.reload()
+        if config["shortcut"] != before["shortcut"] and install.is_installed():
+            try:
+                self.note(install.set_shortcuts(config), "happy", "shortcut")
+            except Problem as problem:
+                self.note(problem.detail, "sad", "shortcut")
+        self.motion.bounce()
+        self._mention_unknown_settings()
+
+    def _plugins_saved(self) -> None:
+        for plugin in self.plugins.sync():
+            self.forget(f"plugin {plugin.name}")
+            if plugin.her is None:
+                self.motion.show("sad", 2)
+                if self.doing == "nothing":
+                    self.note(f"The plugin {plugin.name} doesn't load: {plugin.trouble.strip().splitlines()[-1]}", "sad",
+                              f"plugin {plugin.name}")
+            else:
+                self.motion.burst("spark", 5)
+
+    def reload(self) -> None:
+        """Starts again from her source. The launcher does it; the conversation is in its file."""
+        if self.doing != "nothing":
+            self._reload_wanted = True
+        else:
+            self.quit(RELOAD)
+
+    # ---- `klementine ...` from a terminal -------------------------------------------------------
+
+    def _remote(self, request: dict) -> str:
+        do = request.get("do")
+        acts: dict[str, Callable[[], Any]] = {
+            "hello": lambda: "",
+            "call": self.call,
+            "talk": lambda: self.call(talk=True),
+            "say": lambda: self.note(str(request["text"]), request.get("face") or ""),
+            "ask": lambda: self._asked_from_outside(str(request["text"])),
+            "face": lambda: self._make_face(str(request["name"]), float(request.get("seconds") or 3)),
+            "hop": lambda: self.hop(request.get("x")),
+            "bounce": lambda: self.motion.bounce(int(request.get("times") or 2)),
+            "burst": lambda: self.motion.burst(str(request.get("kind") or "spark")),
+            "plugins": self.plugins.report,
+            "state": self._state,
+            "new": self.new_conversation,
+            "reload": self._reload_from_outside,
+            "quit": lambda: GLib.timeout_add(100, lambda: self.quit() or False) and "",
+        }
+        if do not in acts:
+            raise Problem("bad_command", f"I don't know {do!r}. There are {', '.join(acts)}.")
+        return str(wait_for_main(acts[do]) or "")
+
+    def _asked_from_outside(self, text: str) -> None:
+        if self.doing == "nothing" and not self.bubble.get_visible():
+            self.bubble.show_view("field")
+            self._open(with_keyboard=False)
+        self.send(text)
+
+    def _make_face(self, name: str, seconds: float) -> None:
+        if name not in FACES:
+            raise Problem("bad_command", f"I have no face called {name}. There are {', '.join(FACES)}.")
+        self.wake()
+        self.motion.show(name, seconds)
+
+    def _reload_from_outside(self) -> str:
+        if self.doing != "nothing":
+            self._reload_wanted = True
+            return "The source is fine. You restart into it when this turn ends."
+        GLib.timeout_add(100, lambda: self.quit(RELOAD) or False)
+        return "Restarting."
+
+    def _state(self) -> str:
+        cost = "unknown" if self.harness.cost is None else f"${self.harness.cost:.3f}"
+        area = self._area()
+        return "\n".join([
+            f"doing: {self.doing}", f"mood: {self.motion.mood}",
+            f"standing at: {self.motion.x:.0f}, {self.motion.y:.0f} on a screen from {area.x}, {area.y} of {area.width} by {area.height}",
+            f"conversation: {self.harness.context} tokens, {cost}",
+            f"model: {self.config['model']['name']}", f"settings: {config_path()}",
+            f"installed: {'yes' if install.is_installed() else 'no'}", *self.config.notes])

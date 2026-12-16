@@ -1,0 +1,207 @@
+"""`klementine ...`: for you in a terminal, for the shortcut, and for her in her own shell."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from . import __version__
+from .config import SOURCE, Config, data_dir
+from .problem import Problem
+from .remote import is_there, send
+
+HELP = """Klementine, a companion on your desktop.
+
+  klementine                  start her, or call her if she is there
+  klementine -p "TEXT"        one request right here in the terminal, without her body
+  klementine new              put the conversation away and begin another
+  klementine state            what she is doing, where she stands, what it has cost
+  klementine quit             send her away until you start her again
+
+Her body:
+  klementine say TEXT [FACE]  show a note in her bubble
+  klementine face NAME [SECONDS]
+                              {faces}
+  klementine hop [X]          hop somewhere near, or to this pixel of the screen's width
+  klementine bounce [TIMES]
+  klementine burst [KIND]     let some spark, heart, note or drop fly
+
+What she runs on:
+  klementine ask TEXT         give her a request, as if you had typed it in her bubble
+  klementine look FILE        show her an image (she uses this in her own commands)
+  klementine plugins          every plugin, whether it runs, and what is wrong with it
+  klementine reload           check her source and restart her into it
+  klementine check            only the check
+  klementine settings         the path of the settings file
+
+On your desktop:
+  klementine install          start with the desktop, an entry among the apps, the shortcut
+  klementine uninstall        take that back
+  klementine call | talk      what the shortcuts run: open her field, or listen right away
+  klementine run              stay in the foreground (what the autostart uses)
+"""
+LAUNCHER = SOURCE / "klementine"
+
+
+def main(arguments: list[str]) -> int:
+    try:
+        return _act(arguments)
+    except Problem as problem:
+        print(problem.detail, file=sys.stderr)
+        print(f"({problem.code})", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+
+
+def _act(arguments: list[str]) -> int:
+    do, rest = (arguments[0], arguments[1:]) if arguments else ("start", [])
+    text = " ".join(rest)
+    if do in ("-h", "--help", "help"):
+        from .face import FACES
+        print(HELP.format(faces=_wrapped(", ".join(FACES), 30)), end="")
+    elif do == "--version":
+        print(f"klementine {__version__}")
+    elif do == "inside":  # only the launcher calls this: she, without anyone who would start her again
+        return _inside()
+    elif do in ("start", "call", "talk"):
+        if not is_there():
+            _start()
+            if do != "talk":
+                return 0
+        send("talk" if do == "talk" else "call")
+    elif do in ("-p", "--print"):
+        return _in_the_terminal(text or sys.stdin.read())
+    elif do == "say" and rest:
+        from .face import FACES
+        face = rest.pop() if len(rest) > 1 and rest[-1] in FACES else ""
+        send("say", text=" ".join(rest), face=face)
+    elif do == "face" and rest:
+        send("face", name=rest[0], seconds=_number(rest[1]) if len(rest) > 1 else 3)
+    elif do == "hop":
+        send("hop", x=_number(rest[0]) if rest else None)
+    elif do == "bounce":
+        send("bounce", times=int(_number(rest[0])) if rest else 2)
+    elif do == "burst":
+        send("burst", kind=rest[0] if rest else "spark")
+    elif do == "ask" and text:
+        send("ask", text=text)
+    elif do in ("new", "quit"):
+        send(do)
+    elif do in ("state", "plugins"):
+        print(send(do))
+    elif do == "look" and rest:
+        return _look(rest)
+    elif do in ("check", "reload"):
+        _check()
+        print(send("reload") if do == "reload" else "The source is fine.")
+    elif do == "settings":
+        from .config import write_first_config
+        print(write_first_config())
+    elif do == "install":
+        from .install import install
+        print(install(Config.load()))
+    elif do == "uninstall":
+        from .install import uninstall
+        print(uninstall())
+    else:
+        raise Problem("bad_command", f"I don't know `klementine {' '.join(arguments)}`. `klementine --help` lists what there is.")
+    return 0
+
+
+def _wrapped(text: str, indent: int) -> str:
+    import textwrap
+    return f"\n{' ' * indent}".join(textwrap.wrap(text, 100 - indent))
+
+
+def _number(text: str) -> float:
+    try:
+        return float(text)
+    except ValueError:
+        raise Problem("bad_command", f"{text!r} is not a number.") from None
+
+
+def _start() -> None:
+    """Starts her apart from this terminal and waits until she is there."""
+    data_dir().mkdir(parents=True, exist_ok=True)
+    subprocess.Popen([str(LAUNCHER), "run"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+    for _ in range(100):
+        time.sleep(0.1)
+        if is_there():
+            return
+    raise Problem("not_running", f"She did not come up. {data_dir() / 'log.txt'} says why.")
+
+
+def _inside() -> int:
+    os.environ["GDK_BACKEND"] = "x11"  # the only way to place herself and to stay in front, see window.py
+    if not os.environ.get("DISPLAY"):
+        print("There is no X display. On a Wayland desktop she needs XWayland.", file=sys.stderr)
+        return 1
+    import gi
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GLib
+
+    from .install import APP
+    GLib.set_prgname(APP)  # the window's class, so the desktop knows which app she is
+    from .app import App
+    return App().run()
+
+
+def _check() -> None:
+    done = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1])\n"
+                           "from klementine_buddy.check import check; check()", str(SOURCE)],
+                          capture_output=True, text=True, timeout=120, env={**os.environ, "GDK_BACKEND": "x11"})
+    if done.returncode:
+        raise Problem("bad_source", (done.stdout + done.stderr).strip()[-4000:])
+
+
+def _look(files: list[str]) -> int:
+    """Hands the images to the harness, through the file it named in the environment of her command."""
+    target = os.environ.get("KLEMENTINE_LOOK")
+    if not target:
+        raise Problem("bad_command", "`klementine look` shows an image to the model, so it only works in her own commands.")
+    with open(target, "a") as file:
+        for name in files:
+            path = Path(name).resolve()
+            if not path.is_file():
+                raise Problem("bad_command", f"There is no file {path}.")
+            file.write(f"{path}\n")
+    print("You see it with the result of this command.")
+    return 0
+
+
+def _in_the_terminal(text: str) -> int:
+    from .harness import Harness, Person, explain
+
+    class Terminal(Person):
+        def approve(self, command: str, why: str) -> str:
+            print(f"\n{why}\n  {command}" if why else f"\n  {command}", file=sys.stderr)
+            if not sys.stdin.isatty():
+                print("Nobody is here to allow it: not run. (terminal.ask in the settings)", file=sys.stderr)
+                return "no"
+            return {"y": "yes", "a": "all"}.get(input("Run it? [y]es, [a]ll, [N]o ").strip().lower()[:1], "no")
+
+        def running(self, command: str, why: str) -> None:
+            if not config["terminal"]["ask"]:
+                print(f"\n$ {command}", file=sys.stderr)
+
+        def words(self, text: str) -> None:
+            print(text, end="", flush=True)
+
+    config = Config.load()
+    for note in config.notes:
+        print(note, file=sys.stderr)
+    # Its own conversation, so it does not mix with the one on the desktop.
+    harness = Harness(config, data_dir() / "terminal")
+    harness.new()
+    try:
+        harness.turn(text, Terminal())
+    except Problem as problem:
+        raise Problem(problem.code, explain(problem)) from problem
+    print()
+    return 0

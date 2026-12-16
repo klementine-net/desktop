@@ -1,0 +1,126 @@
+# Klementine on your desktop: every setting there is, with its default.
+#
+# Your own copy is ~/.config/klementine-buddy/config.toml. Change it and save: she reads it again
+# at once. A setting you leave out keeps the default below. Nothing here is sent anywhere, except
+# your keys to the servers you name.
+
+name = "Klementine"
+
+
+[model]
+# "anthropic", or "openai" for every server that speaks OpenAI's chat completions: OpenAI,
+# OpenRouter, Mistral, Groq, Ollama, llama.cpp, vLLM ...
+provider = "anthropic"
+name = "claude-opus-5-5"
+# Your key. Or leave it empty and name an environment variable that holds it; with both empty she
+# looks for ANTHROPIC_API_KEY or OPENAI_API_KEY.
+api_key = ""
+api_key_env = ""
+# Another server, for example "http://localhost:11434/v1" for Ollama. Empty: the provider's own.
+api_base = ""
+# How hard she thinks: "low", "medium", "high", "xhigh", "max". Anthropic only; "" leaves it out,
+# which older models need.
+effort = "medium"
+max_tokens = 32000
+
+# Dollars per million tokens, for the meter she and you see. Written for the model above: change it
+# with the model. If you change only the model, the meter leaves the cost out.
+[model.price]
+input = 4.0
+cached = 0.2
+output = 20.0
+
+# Added to every request as it is, for anything this file does not know about.
+[model.extra]
+
+
+[terminal]
+# true: she shows you each command and waits. "Run all" allows the rest of that one request.
+# false: she runs what she decides to run, with your rights and no sandbox.
+ask = true
+# Where her commands start.
+folder = "~"
+# Seconds a command may take when she does not say herself.
+timeout = 120
+# Characters of a command's output she sees; the whole of it is kept in a file.
+output_limit = 30000
+# Environment variables her commands do not get, so that no command can show the model a secret by
+# accident. Take a name out when she should use it, for example for `gh`.
+hide = ["*KEY", "*TOKEN", "*SECRET", "*PASSWORD", "*PASSWD", "*CREDENTIALS"]
+
+
+[conversation]
+# Minutes of quiet after which your next message starts a new conversation. 0: never.
+new_after = 240
+
+
+[shortcut]
+# Calls her from anywhere. While her field is open and empty, the same keys make her listen.
+# GNOME's notation: "<Control>space", "<Super>k", "<Control><Alt>c" ...
+call = "<Control>space"
+# Makes her listen right away. Empty: no second shortcut.
+talk = ""
+
+
+[voice]
+# Who turns your voice into text:
+# "openai"   a server with OpenAI's /audio/transcriptions: OpenAI, Groq, Mistral, a local one ...
+# "command"  a program on this computer that prints the text
+# "off"      no microphone
+engine = "openai"
+api_base = "https://api.openai.com/v1"
+model = "gpt-4o-mini-transcribe"
+# Empty: the key in [model], when that is the same server, else OPENAI_API_KEY.
+api_key = ""
+api_key_env = ""
+# For example "de". Empty: it is recognised.
+language = ""
+# For engine = "command"; {file} is a 16 kHz mono WAV.
+command = ["whisper-cli", "--no-prints", "--no-timestamps", "--language", "auto", "--model", "~/models/ggml-small.bin", "--file", "{file}"]
+# Must write raw 16-bit, 16 kHz, mono samples to its output until it is stopped.
+recorder = ["arecord", "--quiet", "--file-type", "raw", "--format", "S16_LE", "--rate", "16000", "--channels", "1"]
+# Seconds of quiet after which she stops listening, and the longest she listens.
+silence = 1.4
+longest = 60
+
+
+[look]
+# How big she is, in pixels.
+size = 84
+# Any two colours: hers, and the one of her eyes.
+body = "#ff8432"
+ink = "#24231d"
+# The bubble: "auto" follows the desktop, or "light" or "dark".
+theme = "auto"
+
+
+[behaviour]
+# Whether she hops to another spot now and then, and how many seconds apart, at least and at most.
+wander = true
+wander_every = [50, 140]
+# How far one such hop goes at most, in pixels.
+wander_far = 260
+# Minutes without you after which she falls asleep. 0: never.
+sleep_after = 6
+# true: no hops, no wobbling, nothing flies. Her shape and face still change. Also on when the desktop's
+# animations are off.
+calm = false
+
+
+[window]
+# Where she stands at first: "left", "center" or "right", on the lower edge of the screen.
+start = "right"
+# Seconds an answer stays when you neither read it with the mouse nor write back. 0: until you
+# close it.
+answer_stays = 60
+
+
+[plugins]
+# Empty: ~/.config/klementine-buddy/plugins. Every .py file in it is a plugin, live when saved.
+folder = ""
+# File names without .py that should stay off.
+off = []
+
+# A plugin's own settings go in a table with its name:
+# [plugin.water]
+# every = 45

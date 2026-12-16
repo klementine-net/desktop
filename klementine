@@ -1,0 +1,77 @@
+#!/usr/bin/python3
+"""Starts Klementine. `klementine --help` lists what it can do.
+
+With `run` it stays and keeps her running: it starts her again when she asks for it, and if a
+changed source does not come up, it starts the last version that did. That is why this file uses
+nothing of hers for it, and why it keeps a copy.
+"""
+
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+RELOAD = 75  # she asks to be started again (app.py)
+SETTLED = 8  # seconds after which a start counts as one that worked
+
+
+def supervise() -> int:
+    source = Path(os.environ.get("KLEMENTINE_SOURCE") or HERE)
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "klementine-buddy"
+    good, next_good, log = data / "last-good", data / "next-good", data / "log.txt"
+    data.mkdir(parents=True, exist_ok=True)
+    child = None
+
+    def pass_on(number, _frame):
+        if child and child.poll() is None:
+            child.send_signal(number)
+        else:
+            sys.exit(0)
+    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(number, pass_on)
+
+    root, crashes = source, 0
+    while True:
+        if root == source:
+            shutil.rmtree(next_good, ignore_errors=True)
+            shutil.copytree(source, next_good, ignore=shutil.ignore_patterns(".git", "__pycache__", "out", "*.mp4"))
+        environment = {**os.environ, "KLEMENTINE_SOURCE": str(source)}
+        environment.pop("KLEMENTINE_FALLBACK", None)
+        if root == good:
+            environment["KLEMENTINE_FALLBACK"] = str(log)
+        started = time.monotonic()
+        with open(log, "a" if root == good else "w") as output:
+            child = subprocess.Popen([sys.executable, str(root / "klementine"), "inside"], env=environment,
+                                     stdin=subprocess.DEVNULL, stdout=output, stderr=output)
+            try:
+                code = child.wait(SETTLED)
+            except subprocess.TimeoutExpired:
+                if root == source:
+                    shutil.rmtree(good, ignore_errors=True)
+                    next_good.rename(good)
+                code = child.wait()
+        lived = time.monotonic() - started
+        if code in (0, -signal.SIGTERM, -signal.SIGINT, -signal.SIGHUP):
+            return 0
+        if code == RELOAD:
+            root, crashes = source, 0
+        elif root == source and good.exists() and lived < SETTLED:
+            root = good
+        elif lived > 60 or crashes < 1:  # something killed her: try again, but not forever
+            crashes = 0 if lived > 60 else crashes + 1
+            time.sleep(1)
+        else:
+            print(f"She does not start. {log} says why.", file=sys.stderr)
+            return 1
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["run"]:
+        sys.exit(supervise())
+    sys.path.insert(0, str(HERE))
+    from klementine_buddy.cli import main
+    sys.exit(main(sys.argv[1:]))
