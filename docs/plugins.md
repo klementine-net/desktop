@@ -67,14 +67,13 @@ moment, and `t`, which runs from 0 to just under 1 while `seconds` pass. Set wha
 ```python
 """/flip: a somersault."""
 
-from klementine_buddy.moves import arc, ease
+from klementine_buddy.moves import ease
 
 
 def setup(her):
     def flip(me, t):
-        me.squash = 1 - 0.25 * arc(t, 0, 0.25) - 0.25 * arc(t, 0.75, 1)  # she gathers herself, and lands
-        me.lift = 110 * arc(t, 0.2, 0.8)
-        me.spin = 360 * ease(t, 0.2, 0.8)
+        me.hop((t - 0.2) / 0.6, 110)  # she gathers herself, jumps, lands and comes to rest
+        me.spin = 360 * ease(t, 0.3, 0.7)
         me.face = "laughing"
         if me.passes(0.8):
             me.burst("spark", 5)
@@ -96,7 +95,9 @@ def setup(her):
 
 What you don't set goes on as usual, and at the end she finds back by herself. `me.passes(0.5)` is
 true in the one frame in which `t` gets there, for what should happen once; `me.burst(kind, count)`
-throws something. Three shapes of time are ready to import from `klementine_buddy.moves`:
+throws something. `me.hop(t, height)` is one whole hop, lift and squash: at 0 and at 1 she is on the ground
+at her flattest, so `me.hop(t * 4 % 1, 30)` is four of them in a row; before 0 she gathers herself, after 1
+she comes to rest. Three shapes of time are ready to import from `klementine_buddy.moves`:
 `ease(t, start, end)` goes softly from 0 to 1, `arc(t, start, end)` goes up and comes down again, and
 `wave(t, times)` swings to both sides and ends softly.
 

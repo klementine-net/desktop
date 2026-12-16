@@ -2,7 +2,7 @@
 
 import math
 
-from klementine_buddy.moves import arc, ease, wave
+from klementine_buddy.moves import ease, wave
 
 LIGHTS = ((0.98, 0.35, 0.55), (0.25, 0.65, 0.98), (1, 0.8, 0.25))
 
@@ -13,8 +13,7 @@ def setup(her):
     def disco(me, t):
         me.face = "laughing"
         me.shape = ("square", "flower", "triangle", "circle")[int(t * 4)]  # a shape for every bar
-        beat = t * 8 % 1
-        me.lift = 34 * arc(beat, 0.1, 0.9)
+        me.hop(t * 8 % 1, 34)
         me.lean = 15 * wave(t, 4)
         me.spin = 360 * ease(t, 0.74, 0.86)  # and once around at the end
         if me.passes(0.25) or me.passes(0.5):

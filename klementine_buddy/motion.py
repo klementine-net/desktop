@@ -19,10 +19,13 @@ from .moves import BODY, LAST, MOVES, Move, Pose
 from .worn import Worn
 
 STEP = 1 / 120
-CROUCH = 0.12  # seconds she gathers herself before a hop
-CROUCH_SQUASH = 0.88
 HOP_FAR = 210  # pixels; a longer way is several hops
-HOP_SPEED = 520
+GRAVITY = 15.5  # how fast she falls, in her own widths per second, per second: a big one falls as a small one does
+GATHER = 0.16  # seconds she sinks down before a hop
+STRETCH = 0.022  # how much longer she gets in the air, for every width per second
+LONGEST, FLATTEST = 1.15, 0.7
+CEILING = 10  # how far a move may lift her, in her own units, with something right over her head
+TIP = 11  # degrees she tips on her way up, and the other way coming down
 ROLL_SPEED = 230
 KICK = 2.4  # how much a new shape shakes her
 EXPRESSION = 0.22  # seconds from one face to the next
@@ -78,6 +81,7 @@ class Motion:
         self.ceiling = False  # something is right over her head: no high jumps
         self.squash = Spring(1, 320, 16)
         self.lean = Spring(0, 260, 26)
+        self.tip = Spring(0, 190, 13)  # around her middle, when she hops
         self.turn = Spring(0, 90, 13)  # of her shape, not of her face
         self.morph = Spring(1, 210, 17)  # from the last shape (0) to this one (1), and a little past it
         self.size_spring = Spring(1, 260, 17)
@@ -95,6 +99,8 @@ class Motion:
         self._talk_until, self._talk = 0.0, 0.0
         self._hops: list[tuple[float, float, float]] = []  # still to go: x, y, height
         self._hop: dict | None = None
+        self._along = 0.0  # which way she is stretched, in degrees from upright
+        self._soft = False  # she has just landed, and gives way more than usual
         self._roll: dict | None = None
         self._lift = 0.0  # pixels
         self._move: tuple[Move, float] | None = None  # and when it began
@@ -150,6 +156,7 @@ class Motion:
                     or any(abs(drift.velocity) > 0.1 for drift in self._drift)
                     or self.mood in ("listening", "thinking", "running") and not self.calm
                     or abs(self.squash.velocity) > 0.02 or abs(self.lean.velocity) > 1 or abs(self.turn.velocity) > 1
+                    or abs(self.tip.velocity) > 1
                     or abs(self.morph.velocity) > 0.01 or abs(self.size_spring.velocity) > 0.01
                     or any(abs(goal - now) > 0.01 for goal, now in zip(self._looking_at, self._gaze)))
 
@@ -202,7 +209,8 @@ class Motion:
 
     def place(self, x: float, y: float) -> None:
         self.x, self.y = x, y
-        self._hops, self._hop, self._roll, self._lift = [], None, None, 0.0
+        self._hops, self._hop, self._roll, self._lift, self._along = [], None, None, 0.0, 0.0
+        self.tip.target = 0
 
     def hop(self, x: float, y: float | None = None) -> None:
         """Hops to a place, in as many hops as it takes."""
@@ -217,6 +225,13 @@ class Motion:
         steps = max(1, math.ceil(far / HOP_FAR))
         self._hops = [(mix(self.x, x, i / steps), mix(self.y, y, i / steps), clamp(far / steps * 0.32, 18, 70))
                       for i in range(1, steps + 1)]
+
+    def leap(self, x: float, y: float, height: float) -> None:
+        """One hop to a place, however far, and so many pixels higher than the higher end of it."""
+        if self.calm:
+            self.place(x, y)
+        else:
+            self._hops.append((x, y, height))
 
     def roll(self, x: float) -> None:
         """Rolls to a place. A short way is a hop: she wants to end up on her feet."""
@@ -235,7 +250,8 @@ class Motion:
             self._hops = [(self.x, self.y, height * 0.6 ** i) for i in range(times)]
 
     def grab(self) -> None:
-        self._hops, self._hop, self._roll = [], None, None
+        self._hops, self._hop, self._roll, self._along = [], None, None, 0.0
+        self.tip.target = 0
         self.stop()
         self._dragged = (self.x, self.y)
         self._held = ("surprised", self.time + 0.7)
@@ -285,8 +301,9 @@ class Motion:
         self._travel(dt)
         self._vx = mix(self._vx, (self.x - before) / dt, clamp(dt * 14, 0, 1))
         self._sway()
-        for spring in (self.squash, self.lean, self.turn, self.morph, self.size_spring):
-            spring.step(dt)
+        for spring in (self.squash, self.lean, self.tip, self.turn, self.morph, self.size_spring):
+            if spring is not self.squash or not self._pushing:
+                spring.step(dt)
         self._express(dt)
         self._idle()
         self._level = mix(self._level, self.level if self.mood == "listening" else 0, clamp(dt * 16, 0, 1))
@@ -312,7 +329,7 @@ class Motion:
             if self._move_seen == LAST or self._dragged:
                 self.stop()
             else:
-                pose = Pose(self._plain_face(), self._move_seen, t)
+                pose = Pose(self._plain_face(), self._move_seen, t, CEILING if self.ceiling else BODY["lift"][2])
                 self._move_seen = t
                 move.function(pose, t)
                 goal = pose.values
@@ -349,7 +366,7 @@ class Motion:
     @property
     def _raise(self) -> float:
         """How far a move lifts her, in her own units."""
-        return min(self._body["lift"], 10) if self.ceiling else self._body["lift"]
+        return min(self._body["lift"], CEILING) if self.ceiling else self._body["lift"]
 
     @property
     def _unsettled(self) -> bool:
@@ -375,32 +392,79 @@ class Motion:
         if self._hop is None:
             self._lift = 0
             self.squash.target = 1
-            if not self._hops:
-                return
-            x, y, height = self._hops.pop(0)
-            far = math.hypot(x - self.x, y - self.y)
-            self._hop = dict(x0=self.x, y0=self.y, x1=x, y1=y, height=height, at=0.0,
-                             takes=clamp(far / HOP_SPEED, 0.34, 0.5) if far > 1 else 0.2 + math.sqrt(height) * 0.026)
-        hop = self._hop
+            if self.squash.value <= 1:  # she has come down all the way: whatever follows goes straight up
+                self._along = 0
+            if self._soft and abs(self.squash.velocity) < 0.05 and abs(self.squash.value - 1) < 0.01:
+                self._land_softly(False)
+            if self._hops and not (self._soft and self.squash.velocity < 0):  # first she takes the landing
+                self._hop = self._planned(*self._hops.pop(0))
+            return
+        self._fly(self._hop, dt)
+
+    def _planned(self, x: float, y: float, height: float) -> dict:
+        """A hop: how she gathers herself for it, and the curve of something thrown."""
+        fall = GRAVITY * self.size
+        top = min(self.y, y) - height
+        up, down = math.sqrt(2 * (self.y - top) / fall), math.sqrt(2 * (y - top) / fall)
+        across, speed = (x - self.x) / (up + down), fall * up
+        fast = math.hypot(across, speed) / self.size
+        low, long = max(FLATTEST, 0.95 - 0.032 * fast), self._stretched(fast)
+        bounces = self._soft and self.squash.value < 0.95 and self.squash.velocity < 0.6
+        if bounces:  # straight out of a landing: from as low as that took her
+            low = self.squash.value
+        # While she pushes off, her head speeds up to just what it does in the air.
+        push = 2 * (long - low) / (speed / self.size)
+        self._land_softly(False)
+        return dict(x0=self.x, y0=self.y, x1=x, y1=y, fall=fall, speed=speed, across=across, takes=up + down, at=0.0,
+                    gather=0.0 if bounces else GATHER, push=push, low=low, long=long)
+
+    def _stretched(self, fast: float) -> float:
+        return min(LONGEST, 1 + STRETCH * fast)
+
+    def _land_softly(self, soft: bool) -> None:
+        self._soft = soft
+        self.squash.stiffness, self.squash.damping = (235, 9.5) if soft else (320, 16)
+
+    @property
+    def _pushing(self) -> bool:
+        """Whether a hop says how tall she is, and not the spring."""
+        return self._hop is not None
+
+    def _fly(self, hop: dict, dt: float) -> None:
         hop["at"] += dt
-        if hop["at"] < CROUCH:
-            self.squash.target = CROUCH_SQUASH
+        t, before = hop["at"], self.squash.value
+        way = math.copysign(min(1, abs(hop["across"]) / (0.5 * hop["speed"])), hop["across"]) if hop["across"] else 0.0
+        if t < hop["gather"]:  # down, and a little back
+            gone = t / hop["gather"]
+            self.squash.value = mix(hop.setdefault("from", before), hop["low"], gone * gone * (3 - 2 * gone))
+            self.tip.target = -0.5 * TIP * way
+        elif t < hop["gather"] + hop["push"]:
+            gone = (t - hop["gather"]) / hop["push"]
+            self.squash.value = mix(hop["low"], hop["long"], gone * gone)
+            self.tip.target = TIP * way
+            self._along = math.degrees(math.atan2(hop["across"], hop["speed"])) if self.squash.value > 1 else 0
+        elif (t := t - hop["gather"] - hop["push"]) < hop["takes"]:
+            rise = hop["speed"] - hop["fall"] * t
+            part = t / hop["takes"]
+            self.x, self.y = mix(hop["x0"], hop["x1"], part), mix(hop["y0"], hop["y1"], part)
+            self._lift = max(0.0, self.y - hop["y0"] + hop["speed"] * t - hop["fall"] * t * t / 2)
+            self.squash.value = self._stretched(math.hypot(hop["across"], rise) / self.size)
+            self._along = math.degrees(math.atan2(hop["across"], rise))
+            self.tip.target = TIP * way * clamp(rise / hop["speed"], -1, 1)
+        else:  # her feet stop, her head does not yet: she gives way until the spring has caught it
+            self.x, self.y, self._lift, self._hop = hop["x1"], hop["y1"], 0, None
+            fell = (hop["fall"] * hop["takes"] - hop["speed"]) / self.size
+            self._land_softly(True)
+            self.squash.velocity = -fell
+            self.tip.target = 0
+            self.tip.velocity += 9 * TIP * way
+            if fell > 5 and self._blink_at < 0:
+                self._blink_at = self.time
             return
-        t = (hop["at"] - CROUCH) / hop["takes"]
-        if t < 1:
-            self.x, self.y = mix(hop["x0"], hop["x1"], t), mix(hop["y0"], hop["y1"], t)
-            self._lift = 4 * hop["height"] * t * (1 - t)
-            speed = abs(4 * hop["height"] * (1 - 2 * t) / hop["takes"])
-            self.squash.target = min(1.2, 1 + speed * 0.00032)
-            return
-        self.x, self.y, self._lift = hop["x1"], hop["y1"], 0
-        landing = 4 * hop["height"] / hop["takes"]
-        self.squash.value = max(0.78, 1 - landing * 0.00042)  # she lands: flat, and wobbles back
-        self.squash.velocity = 0
-        self._hop = None
+        self.squash.velocity = (self.squash.value - before) / dt
 
     def _sway(self) -> None:
-        lean = clamp(self._vx * (0.05 if self._dragged else 0.024), -24, 24)
+        lean = clamp(self._vx * 0.05, -24, 24) if self._dragged else 0
         if not self.calm:
             if self.mood == "thinking":
                 lean += 2.5 * math.sin(self.time * 2.6)
@@ -502,19 +566,31 @@ class Motion:
     @property
     def _spin(self) -> float:
         """How far all of her is turned around her middle, in degrees."""
-        spin = self._body["spin"] + 5 * self._rocking * math.sin(self.time * 8)
+        spin = self._body["spin"] + self.tip.value + 5 * self._rocking * math.sin(self.time * 8)
         if self._roll:
             t = self._roll["at"]
             spin += 360 * self._roll["turns"] * t * t * (3 - 2 * t)
         return spin
 
-    def _low(self, shape: Shape, spin: float) -> float:
-        """How far under her middle she touches the ground when she is turned like this."""
-        if abs(spin) < 0.05:
+    def _low(self, shape: Shape, spin: float, along: tuple[float, float, float] | None = None) -> float:
+        """How far under her middle she touches the ground when she is turned and stretched like this."""
+        if abs(spin) < 0.05 and not along:
             return shape.bottom
         c, s = math.cos(math.radians(spin)), math.sin(math.radians(spin))
         points = [*shape.outline, *(corner for worn in self.worn for corner in worn.corners())]
-        return max(x * s + y * c for x, y in points)
+        if not along:
+            return max(x * s + y * c for x, y in points)
+        xx, xy, yy = along
+        return max((x * c - y * s) * xy + (x * s + y * c) * yy for x, y in points)
+
+    @property
+    def _pull(self) -> tuple[float, float, float] | None:
+        """How she is stretched in the direction she flies, as a symmetric matrix (xx, xy, yy)."""
+        long = self.squash.value
+        if not self._along or long <= 1:
+            return None
+        s, c = math.sin(math.radians(self._along)), -math.cos(math.radians(self._along))
+        return 1 / long + (long - 1 / long) * s * s, (long - 1 / long) * s * c, 1 / long + (long - 1 / long) * c * c
 
     @property
     def _blink(self) -> float:
@@ -544,14 +620,14 @@ class Motion:
         for p in self._particles:  # they come out from behind her
             if p["age"] > 0:
                 self._draw_particle(ctx, p)
-        shape, spin, body = self.shape, self._spin, self._body
+        shape, spin, body, pull = self.shape, self._spin, self._body, self._pull
         extras["over"] += [lambda c, worn=worn: worn.draw(c, shape) for worn in self.worn]
         ctx.translate(body["x"], 0)
         faces.draw(ctx, self.colours, self._face(), shape, lift=self._lift / self.scale + self._raise,
-                   squash=(self.squash.value + breath) * body["squash"], lean=self.lean.value + body["lean"],
+                   squash=((1 if pull else self.squash.value) + breath) * body["squash"], lean=self.lean.value + body["lean"],
                    look=(self._gaze[0] + self._drift[0].value, self._gaze[1] + self._drift[1].value),
                    blink=self._blink, talk=self._talk, size=max(0.0, self.size_spring.value * body["size"]),
-                   spin=spin, low=self._low(shape, spin), behind=all_of(extras["behind"]), over=all_of(extras["over"]))
+                   spin=spin, low=self._low(shape, spin, pull), pull=pull, behind=all_of(extras["behind"]), over=all_of(extras["over"]))
         ctx.restore()
 
     def _draw_particle(self, ctx: cairo.Context, p: dict) -> None:

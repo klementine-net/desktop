@@ -61,6 +61,61 @@ class Moving(unittest.TestCase):
         self.assertEqual((her.x, her.y, her.lift, her.hopping), (1000, 500, 0, False))
         self.assertGreater(max(heights), 15)
 
+    def hops(self, her, seconds=3.0):
+        """Every sixtieth of a second: how high her feet are, and how tall she is."""
+        her._next_blink = 1e9
+        out = [(her.y - her.lift, her.squash.value)]
+        for _ in range(round(seconds * 60)):
+            her.step(1 / 60)
+            out.append((her.y - her.lift, her.squash.value))
+        return out
+
+    def test_gives_way_softly_and_more_the_deeper_she_falls(self):
+        flattest = []
+        for height in (10, 40, 70):
+            her = self.her()
+            her.leap(her.x + 60, her.y, height)
+            way = self.hops(her)
+            self.assertLess(max(abs(b[1] - a[1]) for a, b in zip(way, way[1:])), 0.13)  # no frame in which she snaps
+            landed = max(i for i, (feet, _) in enumerate(way) if feet < her.y - 0.01)
+            flattest.append(min(tall for _, tall in way[landed:]))
+            self.assertAlmostEqual(min(feet for feet, _ in way), her.y - height, delta=1)
+            self.assertEqual((her._along, her._soft), (0, False))
+            self.assertAlmostEqual(her.squash.value, 1, places=1)
+        self.assertGreater(flattest[0], flattest[1])
+        self.assertGreater(flattest[1], flattest[2])
+
+    def test_a_hop_up_never_goes_under_the_way_there(self):
+        her = self.her()
+        her.leap(her.x + 300, her.y - 120, 50)
+        top = her.y - 170
+        self.assertAlmostEqual(min(feet for feet, _ in self.hops(her)), top, delta=1)
+        self.assertEqual(her.lift, 0)
+
+    def test_bounces_on_out_of_a_landing(self):
+        her = self.her()
+        her.leap(her.x + 60, her.y, 60)
+        her.leap(her.x + 120, her.y, 60)
+        feet = [feet for feet, _ in self.hops(her)]
+        ground = [i for i, y in enumerate(feet) if y == her.y]
+        between = [i for i in ground if min(feet[:i + 1]) < her.y and min(feet[i:]) < her.y]
+        self.assertTrue(5 <= len(between) <= 16, len(between))  # down and up again, without a pause
+
+    def test_a_hop_in_a_move_ends_where_the_next_begins(self):
+        from klementine_buddy.moves import Pose
+        def at(t, height=34, room=200):
+            pose = Pose({}, 0, 0, room)
+            pose.hop(t, height)
+            return pose.lift, pose.squash
+        self.assertEqual(at(0), at(1))
+        self.assertAlmostEqual(at(0.5)[0], 34)
+        for t in (0, 0.17, 0.83, 1):
+            for one, other in zip(at(t - 1e-6), at(t + 1e-6)):
+                self.assertAlmostEqual(one, other, places=2)
+        self.assertAlmostEqual(at(-1)[1], 1)
+        self.assertAlmostEqual(at(3)[1], 1, places=3)
+        self.assertAlmostEqual(at(0.5, 120, 10)[0], 10)
+
     def test_calm_means_no_hop_and_nothing_flies(self):
         her = self.her()
         her.calm = True
@@ -144,7 +199,7 @@ class Moving(unittest.TestCase):
     def test_another_mood_ends_a_move_and_a_turn_is_not_undone(self):
         her = self.her()
         her.move("cheer")
-        self.run_for(her, 0.65)
+        self.run_for(her, 0.8)
         self.assertGreater(her._body["spin"], 180)
         her.set_mood("thinking")
         self.assertFalse(her.performing)

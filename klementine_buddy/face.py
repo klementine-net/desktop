@@ -252,13 +252,15 @@ def _mouth(ctx: cairo.Context, f: dict[str, float], talk: float) -> None:
 
 def draw(ctx: cairo.Context, colours: dict[str, str], f: dict[str, float], shape: Shape, *, lift: float = 0,
          squash: float = 1, lean: float = 0, look: tuple[float, float] = (0, 0), blink: float = 0, talk: float = 0,
-         size: float = 1, spin: float = 0, low: float | None = None, behind: Callable | None = None,
+         size: float = 1, spin: float = 0, low: float | None = None,
+         pull: tuple[float, float, float] | None = None, behind: Callable | None = None,
          over: Callable | None = None) -> None:
     """Paints her into the 400 by 400 box the context is scaled to.
 
     `lift` raises her off the ground, `squash` is her height (her width makes up for it), `lean` is
     degrees around her feet, `spin` degrees around her middle, `size` shrinks all of her. `low` is how far
-    under her middle the ground is, for when it is not her own lowest point. `behind(ctx)` and `over(ctx)` draw with her, in her own
+    under her middle the ground is, for when it is not her own lowest point. `pull` stretches her in any
+    direction, as a symmetric matrix (xx, xy, yy). `behind(ctx)` and `over(ctx)` draw with her, in her own
     coordinates: what they paint moves as she moves.
     """
     if size < 0.01:
@@ -270,6 +272,9 @@ def draw(ctx: cairo.Context, colours: dict[str, str], f: dict[str, float], shape
     ctx.scale(size / tall, size * tall)
     middle = GROUND - shape.bottom
     ctx.translate(0, -(shape.bottom if low is None else low))
+    if pull:
+        xx, xy, yy = pull
+        ctx.transform(cairo.Matrix(xx, xy, xy, yy, 0, 0))
     ctx.rotate(math.radians(spin))
     ctx.translate(-CENTRE, -middle)
     if behind:

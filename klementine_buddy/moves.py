@@ -16,6 +16,8 @@ from .face import clamp
 
 LAST = 1 - 1e-6  # `t` in the last frame, which always comes; below 1, so that [int(t * 4)] picks one of four
 
+GROUND = 0.17  # how much of a hop she spends pushing off, and again landing
+
 #: What a move can do with her body: the value at rest, and how far it can go.
 BODY: dict[str, tuple[float, float, float]] = {
     "x": (0, -140, 140),  # to the side; she is 236 wide
@@ -32,8 +34,8 @@ class Pose:
     """What a move makes of her at one moment. Set the names of BODY, any channel of a face
     (face.REST: `mouth_open`, `look_x` ...), `face` and `shape`. What you leave alone stays as it is."""
 
-    def __init__(self, face: dict[str, float], before: float, now: float):
-        self.__dict__.update(_face=face, _before=before, _now=now, bursts=[], values={})
+    def __init__(self, face: dict[str, float], before: float, now: float, room: float = BODY["lift"][2]):
+        self.__dict__.update(_face=face, _before=before, _now=now, bursts=[], values={}, room=room)
 
     def __getattr__(self, name: str) -> Any:
         values, channels = self.__dict__["values"], self.__dict__["_face"]
@@ -63,6 +65,21 @@ class Pose:
     def passes(self, when: float) -> bool:
         """True in the one frame in which `t` gets there: for what should happen once."""
         return self._before < min(when, LAST) <= self._now
+
+    def hop(self, t: float, height: float) -> None:
+        """Sets `lift` and `squash` for one hop. At 0 and at 1 she is on the ground and at her flattest, so that
+        hops follow one another: `me.hop(t * 4 % 1, 30)`. Before 0 she sinks down to it, after 1 she comes to rest."""
+        height = min(height, self.room)
+        low, long = 1 - 0.028 * math.sqrt(height), 1 + 0.0095 * math.sqrt(height)
+        if t < 0:
+            self.squash = 1 + (low - 1) * ease(t, -0.35, 0)
+        elif t > 1:
+            self.squash = 1 + (low - 1) * math.cos((t - 1) * 8.4) * math.exp(-5 * (t - 1))
+        elif GROUND < t < 1 - GROUND:
+            t = (t - GROUND) / (1 - 2 * GROUND)
+            self.lift, self.squash = height * arc(t), 1 + (long - 1) * abs(1 - 2 * t)
+        else:  # her head has the same speed on the ground as in the air, and loses it or gains it evenly
+            self.squash = low + (long - low) * (min(t, 1 - t) / GROUND) ** 2
 
     def burst(self, kind: str = "spark", count: int = 6) -> None:
         """Lets some "spark", "heart", "note" or "drop" fly. Use it with `passes`."""
@@ -122,12 +139,15 @@ def shake(me: Pose, t: float) -> None:
 
 
 def cheer(me: Pose, t: float) -> None:
-    """Crouches, turns over once in the air, lands and wobbles."""
+    """Turns over once in the air. With something right over her head she twirls on the spot."""
     me.face = "proud"
-    me.squash = 1 - 0.22 * arc(t, 0, 0.26) + 0.12 * arc(t, 0.24, 0.5) - 0.26 * arc(t, 0.66, 0.86) + 0.07 * arc(t, 0.84, 1)
-    me.lift = 120 * arc(t, 0.2, 0.7)
-    me.spin = 360 * ease(t, 0.22, 0.68)
-    if me.passes(0.7):
+    if me.room < 60:
+        me.squash = 1 - 0.14 * arc(t, 0, 0.3) + 0.07 * arc(t, 0.2, 0.66) - 0.11 * arc(t, 0.58, 0.84) + 0.03 * arc(t, 0.8, 1)
+        me.spin = 360 * ease(t, 0.14, 0.62)
+    else:
+        me.hop((t - 0.19) / 0.55, 120)
+        me.spin = 360 * ease(t, 0.27, 0.66)
+    if me.passes(0.65):
         me.burst("spark", 8)
 
 
@@ -136,9 +156,7 @@ def dance(me: Pose, t: float) -> None:
     me.face = "laughing"
     side = wave(t, 2)
     me.x, me.lean = 46 * side, 13 * side
-    beat = t * 8 % 1
-    me.lift = 22 * arc(beat, 0.15, 0.85)
-    me.squash = 1.04 - 0.12 * (1 - arc(beat, 0, 1)) * min(1, 8 * t, 8 * (1 - t))
+    me.hop(t * 8 % 1, 22)
     if me.passes(0.2) or me.passes(0.5) or me.passes(0.8):
         me.burst("note", 2)
 
@@ -210,7 +228,7 @@ def dress_up(me: Pose, t: float) -> None:
 MOVES: dict[str, Move] = {
     "nod": Move(nod, 0.8),
     "shake": Move(shake, 0.9),
-    "cheer": Move(cheer, 1.2),
+    "cheer": Move(cheer, 1.4),
     "dance": Move(dance, 3.2),
     "wiggle": Move(wiggle, 0.9, idle=True),
     "stretch": Move(stretch, 1.9, idle=True),
