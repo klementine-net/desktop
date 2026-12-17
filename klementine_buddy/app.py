@@ -851,7 +851,10 @@ class App:
             else:
                 done.put(answer)
         wait_for_main(start)
-        outcome = done.get(timeout=55)
+        try:
+            outcome = done.get(timeout=55)
+        except queue.Empty:
+            raise Problem("plugin_slow", f"{text.split()[0]} takes too long. I stopped waiting for it.") from None
         if isinstance(outcome, Problem):
             raise outcome
         return str(outcome or "")

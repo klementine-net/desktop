@@ -24,6 +24,7 @@ class Problem(Exception):
         "no_shortcut_here": "this desktop has no shortcuts she can set",
         "not_running": "she is not on the desktop",
         "plugin_failed": "a plugin broke while it worked on this; the report has the traceback",
+        "plugin_slow": "a plugin's command did not answer the terminal in time",
         "shortcut_taken": "the desktop uses these keys already",
         "voice_failed": "the voice could not be turned into text",
         "voice_key": "there is no key for the voice, or it is not accepted",
