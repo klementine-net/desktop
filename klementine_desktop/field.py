@@ -138,34 +138,27 @@ class Wave(Gtk.DrawingArea):
         return False
 
 
-class Hands(Gtk.Box):
-    """The two things to press: talk, and send."""
+class Signs(Gtk.Box):
+    """Round buttons with a sign on each, drawn here, because not every computer has a set of icons."""
 
-    def __init__(self) -> None:
+    def __init__(self, kind: str, signs: dict[str, Callable[[cairo.Context], None]]) -> None:
         super().__init__(spacing=6)
-        self.mic, self.go = Gtk.Button(), Gtk.Button()
-        for button, kind, lines in ((self.mic, "mic", self._microphone), (self.go, "go", self._arrow)):
-            sign = Gtk.DrawingArea()  # drawn here, because not every computer has a set of icons
+        self.buttons = {}
+        for name, lines in signs.items():
+            sign = Gtk.DrawingArea()
             sign.set_size_request(16, 16)
             sign.connect("draw", self._draw, lines)
+            button = self.buttons[name] = Gtk.Button()
             button.add(sign)
-            button.get_style_context().add_class("hand")
             button.get_style_context().add_class(kind)
+            button.get_style_context().add_class(name)
             button.set_focus_on_click(False)  # you go on writing after a click
             self.pack_start(button, False, False, 0)
-        self.name(self.go, "Send")
-        self.listening(False)
-        self.show_all()
 
     @staticmethod
     def name(button: Gtk.Button, name: str) -> None:
         button.set_tooltip_text(name)
         button.get_accessible().set_name(name)
-
-    def listening(self, on: bool) -> None:
-        self.name(self.mic, "Stop listening" if on else "Speak")
-        style = self.mic.get_style_context()
-        (style.add_class if on else style.remove_class)("on")
 
     def _draw(self, area: Gtk.DrawingArea, ctx: cairo.Context, lines: Callable[[cairo.Context], None]) -> bool:
         colour = area.get_style_context().get_color(area.get_state_flags())
@@ -177,6 +170,47 @@ class Hands(Gtk.Box):
         lines(ctx)
         ctx.stroke()
         return False
+
+
+class Corner(Signs):
+    """What every bubble has at its upper corner: her menu, and the way to close it."""
+
+    def __init__(self) -> None:
+        super().__init__("sign", {"more": self._dots, "close": self._cross})
+        self.more, self.close = self.buttons["more"], self.buttons["close"]
+        self.name(self.more, "Menu")
+        self.name(self.close, "Close (Esc)")
+        self.show_all()
+
+    @staticmethod
+    def _dots(ctx: cairo.Context) -> None:
+        for x in (3.5, 8, 12.5):
+            ctx.move_to(x, 8)
+            ctx.line_to(x, 8)
+
+    @staticmethod
+    def _cross(ctx: cairo.Context) -> None:
+        ctx.set_line_width(1.6)
+        ctx.move_to(4.5, 4.5)
+        ctx.line_to(11.5, 11.5)
+        ctx.move_to(11.5, 4.5)
+        ctx.line_to(4.5, 11.5)
+
+
+class Hands(Signs):
+    """The two things to press: talk, and send."""
+
+    def __init__(self) -> None:
+        super().__init__("hand", {"mic": self._microphone, "go": self._arrow})
+        self.mic, self.go = self.buttons["mic"], self.buttons["go"]
+        self.name(self.go, "Send")
+        self.listening(False)
+        self.show_all()
+
+    def listening(self, on: bool) -> None:
+        self.name(self.mic, "Stop listening" if on else "Speak")
+        style = self.mic.get_style_context()
+        (style.add_class if on else style.remove_class)("on")
 
     @staticmethod
     def _arrow(ctx: cairo.Context) -> None:

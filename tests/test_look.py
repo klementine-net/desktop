@@ -350,8 +350,8 @@ class Words(unittest.TestCase):
     def test_the_bubble_grows_with_the_persons_text_and_not_out_of_the_screen(self):
         from klementine_desktop import window
         self.addCleanup(window._room)
-        for text, screen, size in ((1, 1000, (344, 460)), (0.8, 1000, (344, 460)), (1.5, 1000, (516, 690)),
-                                   (1.5, 700, (516, 540)), (1.5, 400, (516, 460)), (4, 2000, (688, 920))):
+        for text, screen, size in ((1, 1000, (344, 470)), (0.8, 1000, (344, 470)), (1.5, 1000, (516, 705)),
+                                   (1.5, 700, (516, 552)), (1.5, 400, (516, 470)), (4, 2000, (688, 940))):
             window._room(text, screen)
             self.assertEqual((window.WIDTH, window.HEIGHT), size, (text, screen))
             self.assertLess(window.INSIDE, window.WIDTH)

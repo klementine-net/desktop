@@ -14,10 +14,10 @@ She has no account and shares nothing with the Klementine app on a phone.
 another refunded. Only the waiting is shortened.* [Three more](docs/examples.md#what-she-did-when-asked)
 
 > [!WARNING]
-> Early development. On Windows and macOS she has only run on test computers, and nobody has used her with a key of
-> their own yet: the runs you see here were decided by a Claude model that answered her through files instead of over the
-> network. A real microphone and everyday use are untried too. She runs commands on your computer with your rights. By
-> default she tells you what each one does, and waits.
+> Early development. On Windows and macOS she has only run on test computers. On Ubuntu one person has used her with a key
+> of their own, for a first evening. A real microphone and everyday use are untried. The runs you see here were decided by a
+> Claude model that answered her through files instead of over the network. She runs commands on your computer with your
+> rights. By default she tells you what each one does, and waits.
 
 ## Start
 
@@ -36,6 +36,7 @@ double-click `klementine.cmd` in it.
 
 Ubuntu has everything she needs. On a Mac and on Windows she first asks whether she may get it: Python, the window
 toolkit GTK and SoX for the microphone, from Homebrew or from [MSYS2](https://www.msys2.org). That takes a few minutes, once.
+On a Mac with an Intel chip Homebrew builds most of it on the spot, which takes far longer, and nobody has seen her run there.
 
 She pops up and asks whether she may move in. If you let her, she starts with your desktop, appears
 among your apps, and `Ctrl+Space` calls her from anywhere. `klementine uninstall` takes all of that back.
@@ -56,7 +57,9 @@ For her newest version, `git pull` in her folder and `klementine reload`.
   pause, between what you typed. Again, and she stops listening. The microphone button does the same.
 - **`Enter`** sends it, `Shift+Enter` begins a new line. `Escape` closes the bubble, and the keyboard goes
   back to where you were; what you wrote is still there the next time.
-- **A click** on her opens and closes the bubble, a **right-click** opens her menu. Drag her anywhere.
+- **The two signs on her bubble**: `×` closes it, also while she works, and what she does goes on. `⋯` opens her
+  menu, with *Quit* in it, which ends her and what she is doing. Under it stands what brings her back.
+- **A click** on her opens and closes the bubble, a **right-click** opens the same menu. Drag her anywhere.
   Stroke her with the pointer and see.
 - **Before a command** she says in plain words what it does. *Yes* allows this one, *Yes to all* the rest of
   this request, *No* tells her to find another way. "Show the command" opens the command itself. If you always

@@ -64,6 +64,19 @@ def where():
     return [float(number.strip(",")) for number in line.split()[2:4]]
 
 
+def sign(name):
+    """The middle of "menu" or "×" at the corner of her bubble."""
+    line = next(line for line in state().splitlines() if line.startswith("bubble:"))
+    if f"{name} at " not in line:
+        raise Broken(f"There is no {name}. {line}")
+    x, y = line.split(f"{name} at ")[1].split(", ")[:2]
+    return int(x), int(y)
+
+
+def closed():
+    return "bubble: closed" in state()
+
+
 def resting():
     return "doing: nothing" in state()
 
@@ -172,6 +185,17 @@ class Visit:
         time.sleep(1)
         self.wrote("two")
 
+    def closes(self):
+        """The × on her bubble closes it with her answer in it, and the keyboard is back in the editor"""
+        self.ask("thank you", "Any time.")
+        until(resting, 10, "She did not come to an end")
+        time.sleep(1)
+        self.hands.picture(PICTURES / "answer.png")
+        self.hands.click(*sign("×"))
+        until(closed, 5, lambda: f"It is still there. {state()}")
+        time.sleep(1)
+        self.wrote("closed")
+
     def lets_clicks_through(self):
         """A click right beside her reaches the window behind her"""
         x, y = where()
@@ -244,6 +268,22 @@ class Visit:
         self.hands.picture(PICTURES / "again.png")
         self.hands.press("escape")
 
+    def goes_when_told(self):
+        """Her menu is on the bubble also while she works, and Quit in it ends her and what she was doing"""
+        late = HOME / "late.txt"
+        self.ask("wait for me", [("bash", "(sleep 8; echo late > ~/late.txt) & sleep 60", {"why": "Waits a minute"})])
+        self.allow()
+        until(lambda: "mood: running" in state(), 10, lambda: f"It never ran. {state()}")
+        self.hands.click(*sign("menu"))
+        until(lambda: "bubble: menu" in state(), 5, lambda: f"There is no menu. {state()}")
+        self.hands.picture(PICTURES / "menu.png")
+        self.hands.press("tab")  # past the settings
+        self.hands.press("enter")
+        until(lambda: "not_running" in her("state").stderr, 15, "She did not leave")
+        time.sleep(9)
+        if late.exists():
+            raise Broken("What she was doing went on without her")
+
     def is_an_app(self):
         """She starts from the list of apps"""
         self.leave()
@@ -279,8 +319,8 @@ class Visit:
         self.leave()
 
 
-PROMISES = ("starts", "comes_quietly", "moves_in", "hears_the_shortcut", "asks_first", "does_it", "gives_back", "lets_clicks_through", "stops",
-            "listens", "obeys_a_terminal", "comes_with_the_desktop", "is_an_app", "moves_out")
+PROMISES = ("starts", "comes_quietly", "moves_in", "hears_the_shortcut", "asks_first", "does_it", "gives_back", "closes", "lets_clicks_through", "stops",
+            "listens", "obeys_a_terminal", "comes_with_the_desktop", "goes_when_told", "is_an_app", "moves_out")
 
 
 def main():

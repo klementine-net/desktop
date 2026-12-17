@@ -24,7 +24,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
 from . import system  # noqa: E402
 from .face import rgb  # noqa: E402
-from .field import Draft, Hands, Wave  # noqa: E402
+from .field import Corner, Draft, Hands, Wave  # noqa: E402
 from .motion import Motion  # noqa: E402
 
 MARGIN = 2  # for the hairline around the card
@@ -32,7 +32,7 @@ RADIUS = 18
 TAIL = 10
 BREATHS = 12  # frames a second while nothing but her breath moves
 PADDING = 14
-OVER = 12  # how far the buttons hang over the bubble's edge
+OVER = 12  # how far the buttons hang over the bubble's edge, below and above
 
 
 def _room(text: float = 1.0, screen: float = math.inf) -> None:
@@ -41,7 +41,7 @@ def _room(text: float = 1.0, screen: float = math.inf) -> None:
     wide = max(1.0, min(text, 2.0))
     high = max(1.0, min(wide, (screen - 160) / 460))
     WIDTH = round(344 * wide)
-    HEIGHT = round(460 * high)  # the tallest the bubble gets; its card takes what it needs
+    HEIGHT = round(470 * high)  # the tallest the bubble gets; its card takes what it needs
     INSIDE = WIDTH - 2 * (MARGIN + PADDING)
     TEXT_HEIGHT, WHY_HEIGHT, COMMAND_HEIGHT, DRAFT_HEIGHT = (round(h * high) for h in (280, 130, 170, 190))  # before they scroll
 
@@ -88,6 +88,10 @@ window.klementine {{ background: transparent; }}
 .klementine .edge button.go {{ border-color: {accent}; }}
 .klementine .edge button.go:disabled {{ border-color: {line}; }}
 .klementine .edge button.hand:focus {{ border-color: {ink}; }}
+.klementine button.sign {{ padding: 0; min-width: 22px; min-height: 22px; border-radius: 12px; background: {card}; color: {quiet};
+  border-color: {line}; }}
+.klementine button.sign:hover {{ background: {field}; color: {ink}; }}
+.klementine button.sign:focus {{ border-color: {ink}; }}
 .klementine scrolledwindow, .klementine viewport {{ background: transparent; }}
 .klementine scrolledwindow undershoot, .klementine scrolledwindow overshoot,
 .klementine scrolledwindow undershoot.top, .klementine scrolledwindow undershoot.bottom {{
@@ -316,8 +320,9 @@ class Bubble(Gtk.Window):
     answer     what she said, and room to write back; with a button too, if she offers something
     help       she needs something from you, with the one button for it
     note       a word from her that wants no answer; it never takes the keyboard
-    menu       what a right-click on her offers
+    menu       what she offers besides; it lies over one of the others, and `leave_menu` goes back to that
 
+    At the upper corner are always the two signs for the menu and for closing it.
     `buttons` says where the two for talking and sending are: "inside" the bubble under your text, on
     its "edge", or "none": then a click on her makes her listen, and Enter sends.
     """
@@ -328,10 +333,12 @@ class Bubble(Gtk.Window):
         dpi, monitor = Gtk.Settings.get_default().props.gtk_xft_dpi, self.get_display().get_monitor(0)
         _room(dpi / 1024 / 96 if dpi > 0 else 1.0, monitor.get_workarea().height if monitor else math.inf)
         self.view = ""
+        self._under = "field"  # what the menu lies over
         self._beside: tuple[Motion, Gdk.Rectangle] | None = None
         self.below = False  # whether it hangs under her, when there is no room above
         self.tail_x = WIDTH / 2
         self.on_the_left = False  # the buttons, when they are on the edge
+        self.corner_on_the_left = False  # only where she stands before the right one
         self.on_send: Callable[[], None] = lambda: None
         self.on_listen: Callable[[], None] = lambda: None
         self.on_escape: Callable[[], None] = lambda: None
@@ -339,6 +346,7 @@ class Bubble(Gtk.Window):
         self.on_left: Callable[[], None] = lambda: None  # the keyboard went to another window
         self.on_answer: Callable[[str], None] = lambda answer: None
         self.on_action: Callable[[], None] = lambda: None
+        self.on_menu: Callable[[], None] = lambda: None
         self.set_size_request(WIDTH, HEIGHT)
         self._provider = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self._provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -424,6 +432,10 @@ class Bubble(Gtk.Window):
         self.card.set_margin_end(MARGIN)
         self.over = Gtk.Overlay()  # for what hangs over the edge of the card
         self.over.add(self.holder)
+        self.corner = Corner()
+        self.corner.more.connect("clicked", lambda _: self.leave_menu() or self.on_menu())
+        self.corner.close.connect("clicked", lambda _: self.on_escape())
+        self.over.add_overlay(self.corner)
         self.add(self.over)
         self.over.show()
         self.card.connect("size-allocate", lambda *_: self._reshape())
@@ -449,22 +461,25 @@ class Bubble(Gtk.Window):
             self.row.pack_end(self.hands, False, False, 0)
         elif self.buttons == "edge":
             self.over.add_overlay(self.hands)
+        self.over.set_focus_chain([self.holder, *[self.hands] * (self.buttons == "edge"), self.corner])  # Tab finds the corner last
         self.wave.set_size_request(-1, 34 if self.buttons == "inside" else 16)
         if self.view:
             self._choose_the_edge()
             self._show_parts()
 
-    def _on_the_edge(self, _over: Gtk.Overlay, hands: Gtk.Widget, place: Gdk.Rectangle) -> bool:
-        a, size = self.card.get_allocation(), hands.get_preferred_size()[1]
+    def _on_the_edge(self, _over: Gtk.Overlay, buttons: Gtk.Widget, place: Gdk.Rectangle) -> bool:
+        a, size, corner = self.card.get_allocation(), buttons.get_preferred_size()[1], buttons is self.corner
         place.width, place.height = size.width, size.height
-        place.x = a.x + PADDING if self.on_the_left else a.x + a.width - PADDING - size.width
-        place.y = a.y + a.height - size.height + OVER
+        left = self.corner_on_the_left if corner else self.on_the_left
+        place.x = a.x + PADDING if left else a.x + a.width - PADDING - size.width
+        place.y = a.y - OVER if corner else a.y + a.height - size.height + OVER
         return True
 
     def _choose_the_edge(self) -> None:
         """The buttons hang where the tail is not, and the wave ends before them."""
         taken = self.hands.get_preferred_width()[1] + 12 if self.buttons == "edge" else 0
         self.on_the_left = not self.below and self.tail_x > WIDTH - MARGIN - PADDING - taken
+        self.corner_on_the_left = self.below and self.tail_x > WIDTH / 2 + 12
         self.row.set_margin_start(taken if self.on_the_left else 0)
         self.row.set_margin_end(0 if self.on_the_left else taken)
         self.over.queue_resize()
@@ -483,7 +498,10 @@ class Bubble(Gtk.Window):
 
     def show_view(self, view: str, text: str = "", status: str = "", command: str = "", action: str = "", folded: bool = False) -> None:
         """`folded` keeps the command behind a click; `text` says what it does."""
-        self.view = view
+        if self.view == "menu" and view == "working":  # what she does goes on under the menu
+            self._under = view
+        else:
+            self.view = view
         self.folds = self.folded = folded
         self.say(text)
         self.status.set_text(status)
@@ -551,7 +569,8 @@ class Bubble(Gtk.Window):
         yours = max(0, self.draft.high - 22) if self.view == "answer" else 0
         _fit(self.scroll, self.text, WHY_HEIGHT if self.view == "asking" else TEXT_HEIGHT - yours)
 
-    def show_menu(self, entries: list[tuple[str, Callable[[], None]]]) -> None:
+    def show_menu(self, entries: list[tuple[str, Callable[[], None]]], last_words: str = "") -> None:
+        """Lays the menu over what is there. `last_words` stand under its last entry."""
         for old in self.menu.get_children():
             self.menu.remove(old)
         for label, function in entries:
@@ -560,8 +579,32 @@ class Bubble(Gtk.Window):
             button.get_style_context().add_class("entry")
             self.menu.pack_start(button, False, False, 0)
             button.show_all()
-        self.show_view("menu")
+        if last_words:
+            words = Gtk.Label(label=last_words, xalign=0, wrap=True, margin_start=13, margin_bottom=4)
+            words.get_style_context().add_class("quiet")
+            self.menu.pack_start(words, False, False, 0)
+            words.show()
+        if self.view != "menu":
+            self._under = self.view
+        self.view = "menu"
+        self._show_parts()
+        self._refit()
         self.menu.get_children()[0].grab_focus()
+
+    def leave_menu(self) -> bool:
+        """Takes the menu off what it lies over. Returns whether there was one."""
+        if self.view != "menu":
+            return False
+        self.view = self._under
+        self._show_parts()
+        if self.view in ("field", "answer"):
+            self.draft.view.grab_focus()
+        elif self.view == "asking":
+            self.run.grab_focus()
+        else:
+            self.set_focus(None)
+        self._refit()
+        return True
 
     def _let_run(self) -> bool:
         self.run.set_sensitive(True)
@@ -611,6 +654,12 @@ class Bubble(Gtk.Window):
             system.take_keyboard(self)
         self._reshape()
 
+    def sign_at(self, sign: Gtk.Widget) -> tuple[int, int]:
+        """The middle of one of the signs at its corner, on the screen."""
+        _, left, top = self.get_window().get_origin()
+        x, y = sign.translate_coordinates(self, sign.get_allocated_width() // 2, sign.get_allocated_height() // 2)
+        return left + x, top + y
+
     def _clicked_to_write(self) -> bool:
         """She came up by herself and left the keyboard where it was. A click into the field asks for it."""
         if not system.has_keyboard(self):
@@ -624,7 +673,7 @@ class Bubble(Gtk.Window):
         head, feet = round(motion.head), round(motion.y + 4)
         self.card.set_margin_top(0)
         self.card.set_margin_bottom(0)
-        high = self.card.get_preferred_height_for_width(WIDTH - 2 * MARGIN)[1] + TAIL + 2 * MARGIN
+        high = self.card.get_preferred_height_for_width(WIDTH - 2 * MARGIN)[1] + TAIL + MARGIN + OVER
         above, under = head - area.y, area.y + area.height - feet
         below = high > above and under > above
         motion.ceiling = not below
@@ -639,7 +688,7 @@ class Bubble(Gtk.Window):
         else:
             y = max(area.y, head - HEIGHT)
             self.card.set_margin_bottom(max(0, min(y + HEIGHT - head, HEIGHT - high)) + TAIL + MARGIN)
-            self.card.set_margin_top(MARGIN)
+            self.card.set_margin_top(OVER)
         self.tail_x = max(MARGIN + RADIUS + 12, min(WIDTH - MARGIN - RADIUS - 12, motion.x - x))
         self._choose_the_edge()
         self.move(x, y)
@@ -655,8 +704,8 @@ class Bubble(Gtk.Window):
         if self.get_window():
             a = self.card.get_allocation()
             region = cairo.Region(cairo.RectangleInt(a.x, a.y, a.width, a.height))
-            if self.buttons == "edge" and self.hands.get_visible():
-                b = self.hands.get_allocation()
+            for over in [self.corner] + [self.hands] * (self.buttons == "edge" and self.hands.get_visible()):
+                b = over.get_allocation()
                 region.union(cairo.RectangleInt(b.x, b.y, b.width, b.height))
             self.get_window().input_shape_combine_region(region, 0, 0)
             self.queue_draw()

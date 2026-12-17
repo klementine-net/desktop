@@ -142,7 +142,7 @@ class App:
         body.on_moved = self._bubble_follows
         bubble.on_send, bubble.on_listen, bubble.on_escape = self.written, self.listen_or_stop, self.escape
         bubble.on_stop, bubble.on_left, bubble.on_answer = self.stop, self._left, self.answer
-        bubble.on_action = lambda: self._action()
+        bubble.on_action, bubble.on_menu = lambda: self._action(), self.open_menu
         self._be_calm_or_not()
         Gtk.Settings.get_default().connect("notify::gtk-enable-animations", lambda *_: self._be_calm_or_not())
         body.get_screen().connect("monitors-changed", lambda *_: self._stay_on_screen())
@@ -350,6 +350,7 @@ class App:
         bubble = self.bubble
         writing = (self.doing == "nothing" and bubble.get_visible() and bubble.is_active()
                    and bubble.view in ("field", "answer"))
+        bubble.leave_menu()
         if writing and not talk and "talk" in install.shortcuts():
             self.close_bubble()
             return
@@ -388,6 +389,7 @@ class App:
     def close_bubble(self) -> None:
         self._hide_at = 0
         self.bubble.read = False
+        self.bubble.leave_menu()
         self.motion.ceiling = False
         if self.bubble.is_active():
             system.give_keyboard_back()
@@ -415,27 +417,37 @@ class App:
 
     def _left(self) -> None:
         """You went on in another window: an empty field and the menu go away by themselves."""
-        view = self.bubble.view
-        if view == "menu" or view == "field" and not self.bubble.draft.text and self.doing == "nothing":
+        self.bubble.leave_menu()
+        if self.bubble.view == "field" and not self.bubble.draft.text and self.doing == "nothing":
             self.close_bubble()
 
     def open_menu(self) -> None:
+        """A right-click on her, or the sign on her bubble. While she works it has what is possible then."""
         self.wake()
-        if self.doing != "nothing":
-            self._open(with_keyboard=True)
-            return
-        entries: list[tuple[str, Callable[[], None]]] = [("New conversation", self.new_conversation)]
-        entries += [item for her in self.plugins.running for item in her.menu_items]
+        free = self.doing == "nothing"
+        entries: list[tuple[str, Callable[[], None]]] = []
+        if free:
+            if not self.bubble.get_visible():
+                self.bubble.show_view("field")  # an old answer is not what you come back to
+            entries.append(("New conversation", self.new_conversation))
+            entries += [item for her in self.plugins.running for item in her.menu_items]
         entries.append(("Settings", self.open_settings))
-        if not install.is_installed():
+        if free and not install.is_installed():
             entries.append(("Move in", self.move_in))
         entries.append(("Quit", self.quit))
 
         def chosen(function: Callable[[], None]) -> Callable[[], None]:
             return lambda: (self.close_bubble(), function()) and None
         self._hide_at = 0
-        self.bubble.show_menu([(label, chosen(function)) for label, function in entries])
+        self.bubble.show_menu([(label, chosen(function)) for label, function in entries], self._way_back())
         self._open(with_keyboard=True)
+
+    def _way_back(self) -> str:
+        """What brings her back after Quit. Only GNOME keeps the shortcut without her."""
+        if not install.is_installed():
+            return f"{system.start_file()} in my folder brings me back."
+        keys = install.shortcuts().get("call") if system.NAME == "linux" else None
+        return f"{install.readable(keys) if keys else self.config['name'] + ' among your apps'} brings me back."
 
     # ---- a request -----------------------------------------------------------------------------
 
@@ -559,7 +571,7 @@ class App:
 
     def _show_words_now(self) -> bool:
         self._showing = 0
-        if self.doing == "turn" and self.bubble.view == "working":
+        if self.doing == "turn" and self.bubble.view in ("working", "menu"):
             self.bubble.say(self._words)
         return False
 
@@ -985,10 +997,12 @@ class App:
 
     def _state(self) -> str:
         cost = "unknown" if self.harness.cost is None else f"${self.harness.cost:.3f}"
-        area = self._area()
+        area, bubble = self._area(), self.bubble
+        signs = [", ".join(map(str, bubble.sign_at(sign))) for sign in (bubble.corner.more, bubble.corner.close)] if bubble.get_visible() else []
         return "\n".join([
             f"doing: {self.doing}", f"mood: {self.motion.mood}",
             f"standing at: {self.motion.x:.0f}, {self.motion.y:.0f} on a screen from {area.x}, {area.y} of {area.width} by {area.height}",
+            f"bubble: {bubble.view}, its menu at {signs[0]}, its × at {signs[1]}" if signs else "bubble: closed",
             f"conversation: {self.harness.context} tokens, {cost}",
             f"model: {self.config['model']['name']}", f"settings: {config_path()}",
             f"installed: {'yes' if install.is_installed() else 'no'}", *self.config.notes])

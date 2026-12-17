@@ -26,7 +26,7 @@ terminal, `klementine /hello you` runs the same command; she does that too, when
 | Call | What it does |
 | --- | --- |
 | `her.command(name, function, help="")` | `/name some text` in her bubble calls `function("some text")`. What it returns she says: a text, or `her.background(...)`, and then she waits for that. `help` goes into her prompt: `"[PLACE]: the weather of the next seven days"`. |
-| `her.menu(label, function)` | An entry in her menu (right-click). |
+| `her.menu(label, function)` | An entry in her menu (`⋯` on her bubble, or a right-click on her). |
 | `her.on(event, function)` | Calls the function when something happens, see below. |
 | `her.every(seconds, function)` | Again and again. |
 | `her.after(seconds, function)` | Once, later. |

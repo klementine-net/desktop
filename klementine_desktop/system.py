@@ -335,6 +335,11 @@ def microphone() -> list[str]:
 # ---- herself -----------------------------------------------------------------------------------
 
 
+def start_file() -> str:
+    """What a person starts in her folder, as README.md says it."""
+    return "klementine.cmd" if NAME == "windows" else "./klementine"
+
+
 def starter(launcher: Path) -> list[str]:
     """The beginning of a command line that runs her launcher."""
     if NAME == "linux":
