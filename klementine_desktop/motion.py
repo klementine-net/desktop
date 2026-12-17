@@ -536,7 +536,8 @@ class Motion:
             self._next_bounce = max(self._next_bounce, self.time + 3)
             return
         if self.time > self._next_glance:
-            self.look(self.random.uniform(-1, 1), self.random.uniform(-0.7, 0.4), self.random.uniform(0.5, 1.4))
+            if self.time >= self._gaze_until:  # not away from what she is looking at
+                self.look(self.random.uniform(-1, 1), self.random.uniform(-0.7, 0.4), self.random.uniform(0.5, 1.4))
             self._next_glance = self.time + self.random.uniform(3, 8)
         if self.time > self._next_bounce:
             alone = [name for name, move in MOVES.items() if move.idle]

@@ -120,6 +120,18 @@ class Moving(unittest.TestCase):
             her.notice(*place)
             self.assertEqual(tuple(round(way) for way in her.looking_at), looking, (mood, place))
 
+    def test_does_not_glance_away_from_what_she_looks_at(self):
+        her = self.her()
+        her._next_glance = 0
+        her.look(-1, 0, 5)
+        for _ in range(30):
+            her.step(1 / 60)
+            self.assertEqual(her.looking_at, (-1, 0))
+        her = self.her()
+        her._next_glance = 0
+        her.step(1 / 60)
+        self.assertNotEqual(her.looking_at, (0, 0), "with nothing to look at she glances around")
+
     def test_gives_way_softly_and_more_the_deeper_she_falls(self):
         flattest = []
         for height in (10, 40, 70):

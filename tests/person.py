@@ -222,8 +222,12 @@ class Visit:
         there = looking()
         self.hands.picture(PICTURES / "looks.png")
         if sys.platform != "linux":
+            def follows():  # a pointer that rests gets boring, so it keeps moving a little
+                self.hands.point(x - 201, y - 42)
+                self.hands.point(x - 200, y - 42)
+                return looking() == "looking: -1.0, 0.0"
             if there != "looking: -1.0, 0.0":
-                raise Broken(there)
+                until(follows, 6, looking)
             return
         # GNOME on Wayland says where the pointer is only over a window of X11, so there her own bubble has to do.
         self.hands.press("ctrl", "space")
