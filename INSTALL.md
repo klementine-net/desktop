@@ -74,6 +74,9 @@ brew install gtk+3 pygobject3 python@3.14 sox
 old. If it finds none, Homebrew builds the bindings for another version by now: `brew info pygobject3` names the
 Pythons it was built with. Install one of those and start her again.
 
+For a Mac with an Intel chip Homebrew has most of this only as source and builds it on the spot. That took longer than the 25
+minutes the test waits, so nobody has seen her run there.
+
 **Windows**, with [MSYS2](https://www.msys2.org)
 
 `klementine.cmd` installs it with winget after a yes, and these parts of it. By hand, in its **UCRT64** terminal (not the
