@@ -8,19 +8,6 @@ computer. If you are a person: open this folder with your agent and say
 On Ubuntu, macOS and Windows you need no agent: [README.md](README.md#start) has the way in, and she asks the rest herself.
 This page is for when that went wrong, and for every other system.
 
-## How far she is
-
-For every new version GitHub's computers use her the way a person does on a first day
-([`tests/person.py`](tests/person.py)), on Ubuntu 24.04 with GNOME, on macOS and on Windows, each beginning without
-anything she needs: they start her as the README says, click, call her with the shortcut, type, allow a command, stop one,
-let her listen, change her, restart her with the desktop, and send her away again. The newest
-[check](https://github.com/klementine-net/desktop/actions/workflows/check.yml) says how that went and has a picture of
-every step.
-
-What no test computer can tell is how she does on yours: with a real microphone (theirs hear a recording), with two
-screens, with the programs you have, and for longer than a few minutes. On macOS and Windows nobody has used her yet.
-Other systems are untried. **You may be the first.** Say what you found.
-
 ## What has to be true at the end
 
 This is what she is, on any system. The doctor's codes are in brackets.
@@ -74,8 +61,8 @@ brew install gtk+3 pygobject3 python@3.14 sox
 old. If it finds none, Homebrew builds the bindings for another version by now: `brew info pygobject3` names the
 Pythons it was built with. Install one of those and start her again.
 
-For a Mac with an Intel chip Homebrew has most of this only as source and builds it on the spot. That took longer than the 25
-minutes the test waits, so nobody has seen her run there.
+For a Mac with an Intel chip Homebrew has most of this only as source and builds it on the spot, which
+takes longer than 25 minutes.
 
 **Windows**, with [MSYS2](https://www.msys2.org)
 
