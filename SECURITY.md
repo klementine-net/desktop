@@ -1,7 +1,7 @@
 # Security
 
 Klementine runs commands on your computer with your rights. There is no sandbox, and
-[the README](README.md#what-to-know-before-you-let-her) says what that means for you.
+[the README](README.md#safety-and-privacy) says what that means for you.
 
 ## What counts
 

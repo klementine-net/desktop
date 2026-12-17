@@ -151,7 +151,7 @@ it. On Linux she is an X11 window (through XWayland), because GNOME lets no Wayl
 or stay in front; on a scaled screen she can look a little soft. What other systems want differently
 is in one file, [`system.py`](klementine_desktop/system.py).
 
-## What to know before you let her
+## Safety and privacy
 
 - Nothing holds her commands back: no sandbox, your rights. That is what makes her useful, and why
   `terminal.ask` is on. Turn it off only if you would give the same terminal to a stranger who is
