@@ -1,0 +1,313 @@
+"""Uses her the way a person does, on the real screen of this computer: starts her as README.md says, lets her move in,
+calls her with the shortcut, writes, allows a command, stops one, speaks, and sends her away again. The keys and the
+mouse are real, the other window belongs to a real editor. Only the model and the microphone play a script.
+
+    KLEMENTINE_PERSON=1 python3 -m tests.person
+
+It takes the keyboard for minutes and moves her into this account, so it wants a computer nobody is working on:
+GitHub's, or the one tests/desktop.sh makes. A line for each promise, a picture after each in out/person, and 1 if one
+was broken. `python3 -m tests.person starts moves_in` tries only these.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+import traceback
+from pathlib import Path
+
+from .fake import Server
+from .hands import hands
+
+SOURCE = Path(__file__).resolve().parent.parent
+PICTURES = SOURCE / "out/person"
+HOME = Path.home()
+CONFIG, DATA = HOME / ".config/klementine-desktop", HOME / ".local/share/klementine-desktop"
+PROGRAMS = Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs"
+START = [str(SOURCE / ("klementine.cmd" if sys.platform == "win32" else "klementine"))]
+APP = "net.klementine.Desktop"
+PLACES = {
+    "darwin": [HOME / "Applications/Klementine.app", HOME / f"Library/LaunchAgents/{APP}.plist"],
+    "win32": [PROGRAMS / "Klementine.lnk", PROGRAMS / "Startup/Klementine.lnk"],
+}.get(sys.platform, [HOME / f".local/share/applications/{APP}.desktop", HOME / f".config/autostart/{APP}.desktop"])
+SPEECH = "import sys, time\nfor n in range(400):\n    loud = 6000 if n < 24 else 0\n    sys.stdout.buffer.write(b''.join(" \
+         "((loud if i // 20 % 2 else -loud)).to_bytes(2, 'little', signed=True) for i in range(800))); sys.stdout.flush(); time.sleep(.05)"
+
+
+class Broken(Exception):
+    pass
+
+
+def until(true, seconds, otherwise):
+    """Waits for it, and says `otherwise` when it does not come."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        found = true()
+        if found:
+            return found
+        time.sleep(0.25)
+    raise Broken(otherwise() if callable(otherwise) else otherwise)
+
+
+def her(*words, **more):
+    return subprocess.run([*START, *words], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90, **more)
+
+
+def state():
+    return her("state").stdout
+
+
+def where():
+    """The point on the screen she stands on."""
+    line = next(line for line in state().splitlines() if line.startswith("standing at"))
+    return [float(number.strip(",")) for number in line.split()[2:4]]
+
+
+def resting():
+    return "doing: nothing" in state()
+
+
+class Visit:
+    def __init__(self):
+        self.server, self.hands = Server(), hands()
+        self.page = HOME / "letter.txt"
+        self.page.write_text("", encoding="utf-8")
+
+    def prepare(self):
+        CONFIG.mkdir(parents=True, exist_ok=True)
+        (CONFIG / "notes.md").write_text("Everything is in the home folder.\n", encoding="utf-8")  # so she does not ask where things are
+        text = json.dumps  # a JSON string is a TOML string
+        (CONFIG / "config.toml").write_text(
+            f"[model]\napi_base = {text(self.server.base)}\napi_key = \"test\"\n"
+            f"[voice]\nengine = \"command\"\ncommand = {text([sys.executable, '-c', 'print(chr(112) + chr(117) + chr(116) + str(3 * 14))'])}\n"
+            f"recorder = {text([sys.executable, '-c', SPEECH])}\n"
+            "[behaviour]\nwander = false\nsleep_after = 0\n[window]\nanswer_stays = 0\n", encoding="utf-8")
+
+    # ---- what a person does again and again ----
+
+    def wrote(self, word):
+        """Types into the editor, saves, and looks into the file."""
+        self.hands.type(word)
+        time.sleep(0.3)
+        self.hands.press(*self.hands.SAVE)
+        until(lambda: word in self.page.read_text("utf-8", "replace"), 6,
+              lambda: f"{word!r} did not reach the editor, which holds {self.page.read_text('utf-8', 'replace')!r}")
+
+    def ask(self, words, *answer):
+        """Calls her with the shortcut, types, and returns what the model got."""
+        before = len(self.server.requests)
+        self.server.script.extend(answer)
+        self.hands.press("ctrl", "space")
+        time.sleep(1.2)
+        self.hands.type(words)
+        time.sleep(0.4)
+        self.hands.press("enter")
+        until(lambda: len(self.server.requests) > before, 8, f"{words!r} never reached the model")
+        got = json.dumps(self.server.requests[before]["messages"][-1], ensure_ascii=False)
+        if words not in got:
+            raise Broken(f"The model got {got[-300:]} and not {words!r}")
+
+    def allow(self):
+        time.sleep(1.5)  # the buttons wait a moment
+        self.hands.press("enter")
+
+    # ---- the promises, in the order of a first day ----
+
+    def starts(self):
+        """One command from the README starts her"""
+        done = subprocess.run(START, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500,
+                              text=True, encoding="utf-8", errors="replace")
+        print(done.stdout[-3000:], flush=True)
+        if done.returncode:
+            raise Broken(f"It ended with {done.returncode}")
+        until(resting, 10, "She is not there")
+        time.sleep(2)
+
+    def comes_quietly(self):
+        """She comes without taking the keyboard from the editor"""
+        self.hands.neighbour(self.page)
+        self.wrote("one")
+
+    def moves_in(self):
+        """A click on "Move in" lets her stay"""
+        x, y = where()
+        self.hands.click(x, y - 140)
+        until(lambda: "installed: yes" in state(), 20, lambda: f"She did not move in. {state()}")
+        missing = [str(place) for place in PLACES if not place.exists()]
+        if missing:
+            raise Broken(f"There is no {', '.join(missing)}")
+        time.sleep(1.5)
+
+    def hears_the_shortcut(self):
+        """Ctrl+Space calls her from anywhere, and what is typed reaches her"""
+        self.file = HOME / "from-her.txt"
+        self.ask("write a file", ["I'll do that.", ("bash", "echo hello > ~/from-her.txt; klementine --version", {"why": "Writes a small file"})],
+                 "There it is.")
+
+    def asks_first(self):
+        """Nothing runs before the yes"""
+        time.sleep(2)
+        self.hands.picture(PICTURES / "asks.png")
+        if "mood: asking" not in state():
+            raise Broken("She did not ask")
+        if self.file.exists():
+            raise Broken("The command ran without a yes")
+
+    def does_it(self):
+        """After the yes the command runs, in bash, and finds `klementine`"""
+        self.allow()
+        until(self.file.exists, 20, "The file never came")
+        until(lambda: len(self.server.requests) >= 2, 10, "The model never heard what came out")
+        said = json.dumps(self.server.requests[1]["messages"][-1])
+        if "klementine 0." not in said or "[exit 0" not in said:
+            raise Broken(f"The command answered {said[-400:]}")
+        until(resting, 10, "She did not come to an end")
+        time.sleep(1)
+
+    def gives_back(self):
+        """Escape closes her bubble, and the keyboard is back in the editor"""
+        self.hands.press("escape")
+        time.sleep(1)
+        self.wrote("two")
+
+    def lets_clicks_through(self):
+        """A click right beside her reaches the window behind her"""
+        x, y = where()
+        self.hands.press("ctrl", "space")
+        time.sleep(1.2)
+        self.hands.click(x - 80, y - 60)
+        time.sleep(1)
+        self.wrote("three")
+
+    def stops(self):
+        """Stop ends a command and everything it started"""
+        late = HOME / "late.txt"
+        self.ask("wait for me", [("bash", "(sleep 6; echo late > ~/late.txt) & sleep 60", {"why": "Waits a minute"})])
+        self.allow()
+        until(lambda: "mood: running" in state(), 10, lambda: f"It never ran. {state()}")
+        self.hands.press("tab")
+        self.hands.press("enter")
+        until(resting, 8, lambda: f"She went on. {state()}")
+        time.sleep(7)
+        if late.exists():
+            raise Broken("What the command had started went on")
+        self.hands.press("escape")
+        time.sleep(0.8)
+
+    def listens(self):
+        """Ctrl+Shift+Space makes her listen, and the words come into her field"""
+        before = len(self.server.requests)
+        self.server.script.append("I heard you.")
+        self.hands.press("ctrl", "shift", "space")
+        until(lambda: "doing: listening" in state(), 8, lambda: f"She did not listen. {state()}")
+        self.hands.picture(PICTURES / "listening.png")
+        time.sleep(2)
+        self.hands.press("ctrl", "shift", "space")
+        until(resting, 15, lambda: f"She did not stop listening. {state()}")
+        time.sleep(0.5)
+        self.hands.press("enter")
+        until(lambda: len(self.server.requests) > before, 8, "What she heard never reached the model")
+        if "put42" not in json.dumps(self.server.requests[before]["messages"][-1]):
+            raise Broken("The model got something else than the words")
+        until(resting, 8, "She did not come to an end")
+        self.hands.press("escape")
+
+    def obeys_a_terminal(self):
+        """`klementine` works in a new terminal, a command can be added, and she starts again from her source"""
+        def told(words):
+            done = subprocess.run(self.hands.shell(f"klementine {words}"), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+            if done.returncode:
+                raise Broken(f"klementine {words}: {done.stdout[-500:]} {done.stderr[-500:]}")
+            return done.stdout
+        told("move dance")
+        told("/add party_hat")
+        until(lambda: "party_hat" in told("plugins"), 10, "The plugin is not there")
+        told("reload")
+        time.sleep(4)
+        until(resting, 15, "She did not come back")
+
+    def comes_with_the_desktop(self):
+        """What starts her with the desktop starts her, and the shortcut is there again"""
+        self.leave()
+        if sys.platform == "darwin":
+            subprocess.run(["launchctl", "bootstrap", f"gui/{os.getuid()}", str(PLACES[1])], check=True)
+        elif sys.platform == "win32":
+            os.startfile(PLACES[1])
+        else:
+            subprocess.Popen(["gio", "launch", str(PLACES[1])], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        until(resting, 25, "She did not come")
+        time.sleep(2)
+        self.ask("are you there", "I am.")
+        until(resting, 8, "She did not come to an end")
+        self.hands.picture(PICTURES / "again.png")
+        self.hands.press("escape")
+
+    def is_an_app(self):
+        """She starts from the list of apps"""
+        self.leave()
+        if sys.platform == "darwin":
+            subprocess.run(["open", str(PLACES[0])], check=True)
+        elif sys.platform == "win32":
+            os.startfile(PLACES[0])
+        else:
+            subprocess.Popen(["gtk-launch", APP], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        until(resting, 25, "She did not come")
+        time.sleep(2)
+
+    def leave(self):
+        her("quit")
+        until(lambda: "not_running" in her("state").stderr, 15, "She did not leave")
+        time.sleep(1.5)
+
+    def moves_out(self):
+        """`klementine uninstall` takes everything back, and the shortcut is free again"""
+        done = her("uninstall")
+        left = [str(place) for place in PLACES if place.exists()]
+        if done.returncode or left:
+            raise Broken(f"Left behind: {left}. {done.stdout} {done.stderr}")
+        if not subprocess.run(self.hands.shell("klementine --version"), capture_output=True, timeout=60).returncode:
+            raise Broken("A new terminal still finds `klementine`")
+        self.hands.neighbour(self.page) if sys.platform == "darwin" else self.hands.press("escape")
+        before = len(self.server.requests)
+        self.hands.press("ctrl", "space")
+        time.sleep(1.2)
+        self.wrote("four")
+        if len(self.server.requests) != before:
+            raise Broken("She still listens to the shortcut")
+        self.leave()
+
+
+PROMISES = ("starts", "comes_quietly", "moves_in", "hears_the_shortcut", "asks_first", "does_it", "gives_back", "lets_clicks_through", "stops",
+            "listens", "obeys_a_terminal", "comes_with_the_desktop", "is_an_app", "moves_out")
+
+
+def main():
+    if not os.environ.get("KLEMENTINE_PERSON"):
+        sys.exit("This takes the keyboard and moves her into this account. If nobody works here, set KLEMENTINE_PERSON=1.")
+    PICTURES.mkdir(parents=True, exist_ok=True)
+    visit, broken = Visit(), 0
+    visit.prepare()
+    for number, name in enumerate(sys.argv[1:] or PROMISES, 1):
+        promise = getattr(visit, name)
+        try:
+            promise()
+            result, words = "ok", ""
+        except Broken as exc:
+            result, words = "failed", f": {exc}"
+        except Exception:
+            result, words = "failed", f": {traceback.format_exc()}"
+        broken += result == "failed"
+        try:
+            visit.hands.picture(PICTURES / f"{number:02}-{name}.png")
+        except Exception as exc:
+            print(f"no picture: {exc}")
+        print(f"{result:<8}{name:<24}{promise.__doc__}{words}", flush=True)
+    log = DATA / "log.txt"
+    if broken and log.exists():
+        print("---- her log ----", log.read_text("utf-8", "replace")[-4000:], sep="\n")
+    return int(broken > 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

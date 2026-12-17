@@ -1,13 +1,13 @@
 """Everything that is different from one system to the next. The rest of her is the same code everywhere.
 
-She lives on Linux, where all of this is in use. What says "mac" or "windows" was written from the
-source of GTK and the manuals of the two systems. GitHub's computers run `klementine doctor` on both, but
-nobody has seen her there. The doctor finds out what is true on yours; INSTALL.md says what to do about it.
-Corrections belong here.
+On all three GitHub's computers use her like a person does, for every new version (tests/person.py), and
+`klementine doctor` finds out what is true on yours. INSTALL.md says what to do about it. Corrections belong
+here.
 """
 
 from __future__ import annotations
 
+import ctypes
 import os
 import platform
 import shutil
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 
 # Every system is one of three: whatever is neither a Mac nor Windows draws through X11, like Linux.
 NAME = {"darwin": "mac", "win32": "windows"}.get(sys.platform, "linux")
+ADDRESS = ctypes.c_void_p
 
 
 def described() -> str:
@@ -61,8 +62,19 @@ def kind_of_window() -> Gdk.WindowTypeHint:
     return Gdk.WindowTypeHint.TOOLBAR if NAME == "mac" else Gdk.WindowTypeHint.UTILITY
 
 
+def settle_in() -> None:
+    """Once, before her first window: on a Mac she is no app with a menu and a place in the Dock."""
+    if NAME == "mac":
+        _ask_cocoa(_ask_cocoa(_cocoa_class("NSApplication"), "sharedApplication"), "setActivationPolicy:", 1, kind=ctypes.c_long)
+
+
+_before = 0  # who had the keyboard before her: a window on Windows, a process on a Mac
+
+
 def take_keyboard(window: Gtk.Window) -> None:
     """Gives the keyboard to this window, because the person asked for it."""
+    global _before
+    _before = _who_has_the_keyboard() or _before
     if NAME == "linux":
         import gi
         gi.require_version("GdkX11", "3.0")
@@ -73,24 +85,65 @@ def take_keyboard(window: Gtk.Window) -> None:
     else:
         from gi.repository import Gdk
         if NAME == "mac":
-            _become_the_active_app()
+            # There the keyboard belongs to an app, then to one of its windows, and GTK only sees to the window.
+            _ask_cocoa(_ask_cocoa(_cocoa_class("NSApplication"), "sharedApplication"),
+                       "activateIgnoringOtherApps:", True, kind=ctypes.c_bool)
         window.present()
         window.get_window().raise_()  # on Windows this is what asks for the foreground
         window.get_window().focus(Gdk.CURRENT_TIME)
 
 
-def _become_the_active_app() -> None:
-    """On a Mac the keyboard belongs to an app, then to one of its windows, and GTK only sees to the window."""
-    import ctypes
+def give_keyboard_back() -> None:
+    """Right before her window goes. Linux gives it back by itself; the other two would leave it with nobody."""
+    if not _before:
+        return
+    if NAME == "windows":
+        ctypes.WinDLL("user32").SetForegroundWindow(ADDRESS(_before))  # type: ignore[attr-defined]
+    elif NAME == "mac":
+        app = _ask_cocoa(_cocoa_class("NSRunningApplication"), "runningApplicationWithProcessIdentifier:", _before, kind=ctypes.c_int)
+        if app:
+            _ask_cocoa(app, "activateWithOptions:", 2, kind=ctypes.c_ulong)
+
+
+def _who_has_the_keyboard() -> int:
+    """Somebody else's window or process, or 0 when it is hers already."""
+    if NAME == "windows":
+        user, process = ctypes.WinDLL("user32"), ctypes.c_ulong()  # type: ignore[attr-defined]
+        user.GetForegroundWindow.restype = ADDRESS
+        window = user.GetForegroundWindow() or 0
+        user.GetWindowThreadProcessId(ADDRESS(window), ctypes.byref(process))
+        return 0 if process.value == os.getpid() else window
+    if NAME == "mac":
+        app = _ask_cocoa(_ask_cocoa(_cocoa_class("NSWorkspace"), "sharedWorkspace"), "frontmostApplication")
+        number = _ask_cocoa(app, "processIdentifier", gives=ctypes.c_int) if app else 0
+        return 0 if number == os.getpid() else number
+    return 0
+
+
+def _cocoa() -> Any:
     import ctypes.util
-    cocoa, address = ctypes.CDLL(ctypes.util.find_library("objc")), ctypes.c_void_p
-    cocoa.objc_getClass.restype = cocoa.sel_registerName.restype = address
+    cocoa = ctypes.CDLL(ctypes.util.find_library("objc"))
+    cocoa.objc_getClass.restype = cocoa.sel_registerName.restype = ADDRESS
     cocoa.objc_getClass.argtypes = cocoa.sel_registerName.argtypes = [ctypes.c_char_p]
-    # One function for every message, so each kind of message needs its own description of it.
-    ask = ctypes.CFUNCTYPE(address, address, address)(("objc_msgSend", cocoa))
-    tell = ctypes.CFUNCTYPE(None, address, address, ctypes.c_bool)(("objc_msgSend", cocoa))
-    app = ask(cocoa.objc_getClass(b"NSApplication"), cocoa.sel_registerName(b"sharedApplication"))
-    tell(app, cocoa.sel_registerName(b"activateIgnoringOtherApps:"), True)
+    return cocoa
+
+
+def _cocoa_class(name: str) -> int:
+    return _cocoa().objc_getClass(name.encode())
+
+
+def _ask_cocoa(whom: int, message: str, *words: Any, kind: Any = ADDRESS, gives: Any = ADDRESS) -> Any:
+    """One message to one object of macOS. They all go through one function, so each call says what it takes and gives."""
+    cocoa = _cocoa()
+    return ctypes.CFUNCTYPE(gives, ADDRESS, ADDRESS, *[kind] * len(words))(("objc_msgSend", cocoa))(
+        whom, cocoa.sel_registerName(message.encode()), *words)
+
+
+def key_names() -> dict[str, str]:
+    """What the keys are called that one holds down."""
+    command = {"mac": "Cmd", "windows": "Win"}.get(NAME, "Super")
+    return {"control": "Ctrl", "ctrl": "Ctrl", "primary": "Cmd" if NAME == "mac" else "Ctrl", "super": command, "meta": command,
+            "alt": "Option" if NAME == "mac" else "Alt", "shift": "Shift"}
 
 
 def prefers_dark() -> bool:
@@ -194,13 +247,16 @@ def bash() -> str:
 
 def _paths(environment: dict[str, str]) -> list[str]:
     """Where programs are."""
-    # A Mac does not tell a program that starts with the desktop about Homebrew.
-    return [environment.get("PATH", ""), *(["/opt/homebrew/bin", "/usr/local/bin"] if NAME == "mac" else [])]
+    # A Mac does not tell a program that starts with the desktop about Homebrew, and Windows nobody about MSYS2.
+    more = {"mac": ["/opt/homebrew/bin", "/usr/local/bin"], "windows": [str(Path(sys.executable).parent)]}
+    return [environment.get("PATH", ""), *more.get(NAME, [])]
 
 
 def around_bash(environment: dict[str, str], own: Path) -> dict[str, str]:
     """What the shell has to find in its environment; `own` is the folder with her own command."""
     changed = {**environment, "PATH": os.pathsep.join([*_paths(environment), str(own)])}
+    if NAME == "mac":  # with the desktop she starts without a language, and then no program can write an ü
+        changed.setdefault("LANG", "en_US.UTF-8")
     if NAME == "windows":  # without these, MSYS2 forgets the PATH, the folder and where home is
         changed.pop("ORIGINAL_PATH", None)  # from a shell of MSYS2 she was started in: it would count instead of this PATH
         changed.update(MSYSTEM="UCRT64", MSYS2_PATH_TYPE="inherit", CHERE_INVOKING="1", HOME=str(Path.home()))
@@ -232,10 +288,12 @@ def own_command(launcher: Path, data: Path) -> Path:
     """The file to run as `klementine`. Where the launcher cannot be it, small ones are written that call it."""
     if NAME == "linux":
         return launcher
-    folder = data / "bin"
-    files = {folder / "klementine": f'#!/bin/sh\nexec "{Path(sys.executable).as_posix()}" "{launcher.as_posix()}" "$@"\n'}
+    folder, python = data / "bin", Path(sys.executable)
+    if python.name == "pythonw.exe":  # she runs without a console, but what she says here has to be seen
+        python = python.with_name("python.exe")
+    files = {folder / "klementine": f'#!/bin/sh\nexec "{python.as_posix()}" "{launcher.as_posix()}" "$@"\n'}
     if NAME == "windows":
-        files[folder / "klementine.cmd"] = f'@chcp 65001 >nul\r\n@"{sys.executable}" "{launcher}" %*\r\n'
+        files[folder / "klementine.cmd"] = f'@chcp 65001 >nul\r\n@"{python}" "{launcher}" %*\r\n'
     folder.mkdir(parents=True, exist_ok=True)
     for file, text in files.items():
         if not file.exists() or file.read_bytes() != text.encode():
@@ -247,3 +305,38 @@ def own_command(launcher: Path, data: Path) -> Path:
 def found(program: str) -> str | None:
     """Where a program is, looked up where her own commands would find it."""
     return shutil.which(program, path=os.pathsep.join(_paths(dict(os.environ))))
+
+
+def command_folder() -> Path:
+    """Where a terminal finds her command after she moved in."""
+    if NAME == "mac":  # ~/.local/bin is nowhere there, and Homebrew's folder belongs to the person
+        for folder in (Path("/opt/homebrew/bin"), Path("/usr/local/bin")):
+            if (folder / "brew").exists():
+                return folder
+    return Path.home() / ".local/bin"
+
+
+def find_commands_in(folder: Path, wanted: bool) -> None:
+    """Puts a folder on the person's PATH on Windows, or takes it off again. New terminals know about it."""
+    import winreg
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_READ | winreg.KEY_WRITE) as key:
+        try:
+            before, kind = winreg.QueryValueEx(key, "Path")
+        except FileNotFoundError:
+            before, kind = "", winreg.REG_EXPAND_SZ
+        after = ";".join([part for part in before.split(";") if part and part != str(folder)] + [str(folder)] * wanted)
+        if after == before:
+            return
+        winreg.SetValueEx(key, "Path", 0, kind, after)
+    ctypes.WinDLL("user32").SendMessageTimeoutW(0xFFFF, 0x1A, 0, "Environment", 2, 1000, None)  # type: ignore[attr-defined]
+
+
+def write_link(place: Path, command: list[str], icon: Path) -> None:
+    """A link in Windows' start menu. It opens no console, as a .cmd would."""
+    make = ("$link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:HER_PLACE); $link.TargetPath = $env:HER_PROGRAM; "
+            "$link.Arguments = $env:HER_WORDS; $link.IconLocation = $env:HER_ICON; $link.Save()")
+    done = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", make], capture_output=True, **quietly(), env={
+        **os.environ, "HER_PLACE": str(place), "HER_PROGRAM": command[0], "HER_ICON": str(icon),
+        "HER_WORDS": subprocess.list2cmdline(command[1:])})
+    if done.returncode or not place.exists():
+        raise Problem("not_moved_in", f"Windows did not let me write {place}. {done.stderr.decode(errors='replace').strip()}".strip())

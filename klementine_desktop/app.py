@@ -102,6 +102,7 @@ class App:
     "fetching" (a plugin's command looks something up for you)."""
 
     def __init__(self) -> None:
+        system.settle_in()
         self.data = data_dir()
         self.data.mkdir(parents=True, exist_ok=True)
         write_first_config()
@@ -152,6 +153,12 @@ class App:
         self._plan_wandering()
         self.motion.appear()
         body.show()
+        install.hold_keys(lambda act: on_main(self.call, act == "talk"))
+        self._no_keys = ""  # why a shortcut is missing
+        try:
+            install.hold_again(self.config)
+        except Problem as problem:
+            self._no_keys = problem.detail
         self.ears = Ears(self._remote)
         self.plugins.sync()
         self._watch(config_dir(), "config.toml", self._settings_saved)
@@ -170,6 +177,7 @@ class App:
 
     def quit(self, code: int = 0) -> None:
         self.code = code
+        install.let_go_of_shortcuts()
         self._write_state(x=self.motion.x, y=self.motion.y)
         self.ears.close()
         if self.recorder:
@@ -381,6 +389,8 @@ class App:
         self._hide_at = 0
         self.bubble.read = False
         self.motion.ceiling = False
+        if self.bubble.is_active():
+            system.give_keyboard_back()
         self.bubble.hide()
 
     def escape(self) -> None:
@@ -734,14 +744,19 @@ class App:
         elif not install.is_installed() and not self.state.get("offered"):
             self._write_state(offered=True)
             self.motion.show("laughing", 1.5)
-            keys = self.config["shortcut"]
-            ways = [f"{install.readable(keys[act])} to {what} to me" for act, what in (("call", "write"), ("talk", "talk")) if keys[act]]
-            called = f", with {' and '.join(ways)}" if ways and install.can_set_shortcuts() else ""
+            try:
+                keys, _ = install.free_shortcuts(self.config)
+            except Problem:  # this desktop has none she could set, or the settings name no keys
+                keys = {}
+            ways = [f"{install.readable(keys[act])} to {what} to me" for act, what in (("call", "write"), ("talk", "talk")) if act in keys]
+            called = f", with {' and '.join(ways)}" if ways else ""
             self._help(f"Hi, I'm {self.config['name']}. Shall I move in? I'd start with your desktop{called}. "
                        "You can undo it with `klementine uninstall`.", "Move in", self.move_in)
         else:
             self._get_to_know()
             self._mention_unknown_settings()
+            if self._no_keys:
+                self.note(self._no_keys, "sad", "shortcut")
 
     def _can_think(self) -> bool:
         return bool(self.config.key("model")) or "://localhost" in self.config["model"]["api_base"]
@@ -903,6 +918,7 @@ class App:
             "burst": lambda: self.motion.burst(str(request.get("kind") or "spark")),
             "plugins": self.plugins.report,
             "state": self._state,
+            "shortcuts": self._shortcuts_from_outside,
             "new": self.new_conversation,
             "reload": self._reload_from_outside,
             "quit": lambda: GLib.timeout_add(100, lambda: self.quit() or False) and "",
@@ -934,6 +950,13 @@ class App:
         if isinstance(outcome, Problem):
             raise outcome
         return str(outcome or "")
+
+    def _shortcuts_from_outside(self) -> str:
+        """`klementine install` and `uninstall` in a terminal change what she holds."""
+        if install.is_installed():
+            return install.set_shortcuts(self.config)
+        install.let_go_of_shortcuts()
+        return ""
 
     def _asked_from_outside(self, text: str) -> None:
         if self.doing == "nothing" and not self.bubble.get_visible():

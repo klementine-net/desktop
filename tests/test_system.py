@@ -9,11 +9,18 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from klementine_desktop import doctor, install, remote, system, voice
+from klementine_desktop import doctor, install, keys, remote, system, voice
 from klementine_desktop.config import SOURCE, Config, data_dir, socket_path
 from klementine_desktop.problem import Problem
 
 from .fake import OwnFolders
+
+
+def gnome():
+    try:
+        return bool(install._gio())
+    except Problem:
+        return False
 
 
 class Elsewhere(OwnFolders):
@@ -27,35 +34,92 @@ class Elsewhere(OwnFolders):
         self.assertFalse(install.is_installed())
         for _ in range(2):
             said = install.install(Config())
-        self.assertIn("call", said)  # the command to give to a shortcut
+        self.assertIn("as soon as I am", said)  # she holds her shortcuts herself, and is not here
         self.assertTrue(install.is_installed())
         agent = plistlib.loads((Path.home() / "Library/LaunchAgents/net.klementine.Desktop.plist").read_bytes())
         self.assertEqual(agent["ProgramArguments"], [sys.executable, str(SOURCE / "klementine"), "run"])
-        command = Path.home() / ".local/bin/klementine"
+        app = Path.home() / "Applications/Klementine.app/Contents"
+        program = app / "MacOS" / plistlib.loads((app / "Info.plist").read_bytes())["CFBundleExecutable"]
+        self.assertEqual(program.read_text().splitlines()[1], f"exec {sys.executable} {SOURCE}/klementine start")
+        picture = (app / "Resources/klementine.icns").read_bytes()
+        self.assertEqual((picture[:4], int.from_bytes(picture[4:8], "big"), picture[16:20]), (b"icns", len(picture), b"\x89PNG"))
+        command = install._places()["command"]
         done = subprocess.run([command, "--version"], capture_output=True, text=True)
         self.assertEqual(done.stdout, "klementine 0.1.0\n", done.stderr)
         install.uninstall()
-        self.assertFalse(install.is_installed() or command.is_symlink())
+        self.assertFalse(install.is_installed() or command.is_symlink() or app.exists())
+
+    def test_on_a_mac_another_app_of_her_name_stays(self):
+        self.on("mac")
+        theirs = Path.home() / "Applications/Klementine.app/Contents/Info.plist"
+        theirs.parent.mkdir(parents=True)
+        theirs.write_bytes(plistlib.dumps({"CFBundleIdentifier": "somebody.else"}))
+        self.assertFalse(install.is_installed())
+        with self.assertRaises(Problem) as caught:
+            install.install(Config())
+        self.assertEqual(caught.exception.code, "not_moved_in")
+        install.uninstall()
+        self.assertTrue(theirs.exists())
 
     def test_on_windows_she_moves_in_and_out(self):
         self.on("windows")
         os.environ["APPDATA"] = str(self.home / "roaming")
-        install.install(Config())
-        start = self.home / "roaming/Microsoft/Windows/Start Menu/Programs/Startup/Klementine.cmd"
-        self.assertEqual(start.read_bytes().decode().split("\r\n")[1], f'@start "" "{sys.executable}" "{SOURCE}/klementine" run')
-        self.assertIn(f'"{SOURCE}/klementine" %*', (data_dir() / "bin/klementine.cmd").read_text())
-        install.uninstall()
-        self.assertFalse(start.exists())
+        programs, links, path = self.home / "roaming/Microsoft/Windows/Start Menu/Programs", {}, []
 
-    def test_she_promises_no_shortcut_she_cannot_set(self):
-        for name in ("mac", "windows"):
-            self.on(name)
-            self.assertFalse(install.can_set_shortcuts())
-            with self.assertRaises(Problem) as caught:
-                install.set_shortcuts(Config())
-            self.assertEqual(caught.exception.code, "no_shortcut_here")
+        def link(place, command, icon):
+            links[place.relative_to(programs).as_posix()] = command
+            place.write_bytes(icon.read_bytes())
+        with mock.patch.object(system, "write_link", link), \
+                mock.patch.object(system, "find_commands_in", lambda folder, wanted: path.append((folder, wanted))):
+            install.install(Config())
+            her = [sys.executable, str(SOURCE / "klementine")]
+            self.assertEqual(links, {"Klementine.lnk": [*her, "start"], "Startup/Klementine.lnk": [*her, "run"]})
+            self.assertEqual((programs / "Klementine.lnk").read_bytes()[22:26], b"\x89PNG")
+            self.assertIn(f'"{SOURCE}/klementine" %*', (data_dir() / "bin/klementine.cmd").read_text())
+            self.assertTrue(install.is_installed())
+            install.uninstall()
+        self.assertFalse(install.is_installed() or (programs / "Startup/Klementine.lnk").exists())
+        self.assertEqual(path, [(data_dir() / "bin", True), (data_dir() / "bin", False)])
 
-    @unittest.skipUnless(system.NAME == "linux" and install.can_set_shortcuts(), "only GNOME lets her set them")
+    def test_her_command_has_a_console_also_when_she_has_none(self):
+        self.on("windows")
+        with mock.patch.object(sys, "executable", "/msys64/ucrt64/bin/pythonw.exe"):
+            system.own_command(SOURCE / "klementine", data_dir())
+        self.assertIn('"/msys64/ucrt64/bin/python.exe"', (data_dir() / "bin/klementine.cmd").read_text())
+
+    def test_where_she_holds_the_keys_the_first_free_ones_count(self):
+        self.on("mac")
+        held = {}
+
+        class Keys:
+            now = held
+
+            def who_has(self, keys):
+                return "macOS uses them" if keys == "<Control>space" else ""
+
+            def hold(self, wanted):
+                held.clear()
+                held.update({act: keys for act, keys in wanted.items() if keys != "<Super>k"})
+                return [act for act in wanted if act not in held]
+        with mock.patch.object(install, "_keys", Keys()):
+            self.assertEqual(install.set_shortcuts(Config()), "Option+Space calls me. Ctrl+Shift+Space makes me listen.")
+            self.assertEqual(install.shortcuts(), {"call": "<Alt>space", "talk": "<Control><Shift>space"})
+            for keys in ("<Control>space", "<Super>k"):  # the system has them, and: it does not give them after all
+                with self.assertRaises(Problem) as caught:
+                    install.set_shortcuts(Config({"shortcut": {"call": keys}}))
+                self.assertEqual(caught.exception.code, "shortcut_taken")
+            install.let_go_of_shortcuts()
+            self.assertEqual(install.shortcuts(), {})
+
+    def test_the_keys_are_found_on_this_keyboard(self):
+        code, held = keys.understood("<Control><Shift>space")
+        self.assertEqual(held, {"control", "shift"})
+        self.assertNotEqual(code, keys.understood("<Super>k")[0])
+        with self.assertRaises(Problem) as caught:
+            keys.understood("<Control>nothing")
+        self.assertEqual(caught.exception.code, "bad_config")
+
+    @unittest.skipUnless(system.NAME == "linux" and gnome(), "only GNOME lets her set them")
     def test_one_shortcut_to_write_and_one_to_speak(self):
         tried = """if True:
             from klementine_desktop import install
@@ -101,6 +165,7 @@ class Elsewhere(OwnFolders):
         self.assertEqual(system.around_bash({"PATH": "/bin"}, Path("/her"))["PATH"], "/bin:/opt/homebrew/bin:/usr/local/bin:/her")
         self.on("windows")
         self.assertEqual(system.around_bash({"PATH": "x"}, Path("/her"))["HOME"], str(Path.home()))
+        self.assertIn(str(Path(sys.executable).parent), system.around_bash({"PATH": "x"}, Path("/her"))["PATH"])  # SoX is there
 
     def test_windows_gives_bash_her_path_also_when_a_shell_of_msys2_started_her(self):
         self.on("windows")

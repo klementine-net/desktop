@@ -184,6 +184,7 @@ def _on_screen() -> Iterator[Line]:
 
     from .motion import Motion
     from .window import Body, Bubble
+    system.settle_in()
     config = Config()
     look = config["look"]
     motion = Motion(look["size"], {"body": look["body"], "ink": look["ink"]})

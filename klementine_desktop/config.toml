@@ -59,9 +59,11 @@ new_after = 240
 
 [shortcut]
 # Opens her bubble to write, from anywhere; again closes it.
-# GNOME's notation: "<Control>space", "<Super>k", "<Control><Alt>c" ... Only in GNOME she can set it
-# herself; for other desktops, macOS and Windows see INSTALL.md.
-call = "<Control>space"
+# GNOME's notation: "<Control>space", "<Super>k", "<Control><Alt>c" ... <Alt> is Option on a Mac, <Super> is Cmd
+# there and the Windows key on Windows. Of several, the first counts that nothing else uses: a Mac with two
+# keyboard layouts switches between them with Ctrl+Space. On other Linux desktops than GNOME you set it
+# yourself, see INSTALL.md.
+call = "<Control>space, <Alt>space"
 # Opens it to speak; again stops the microphone. Empty: no second shortcut. In that case the first one
 # makes her listen when you press it in the open bubble.
 talk = "<Control><Shift>space"

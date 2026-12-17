@@ -1,48 +1,60 @@
-# The only place where she runs on macOS and Windows before somebody with such a computer tries her.
-# A failed step there is a finding, not an accident: read what the doctor says, then INSTALL.md. It does
-# not turn the whole check red (continue-on-error) until somebody has seen her on that system.
+# Uses her on all three systems the way a person does (tests/person.py): starts her as README.md says, on a computer
+# that has nothing she needs, lets her move in, calls her, allows a command, stops one, and sends her away again.
+# The pictures it takes on the way are at the bottom of each run.
 name: check
 on: [push, pull_request]
 permissions:
   contents: read
+env:
+  KLEMENTINE_PERSON: 1 # nobody works on these computers, so it may take the keyboard
+  KLEMENTINE_GET_PARTS: 1 # and nobody could say yes to installing what she needs
 
 jobs:
   linux:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update && sudo apt-get install --yes python3-gi python3-gi-cairo gir1.2-gtk-3.0 xvfb
+      - run: >-
+          sudo apt-get update && sudo apt-get install --yes --no-install-recommends python3-gi python3-gi-cairo
+          gir1.2-gtk-3.0 alsa-utils xvfb gnome-shell gnome-settings-daemon gnome-text-editor xwayland libgl1-mesa-dri
+      - run: tests/desktop.sh /usr/bin/python3 -m tests.person
       - run: xvfb-run /usr/bin/python3 -m unittest
+        if: ${{ !cancelled() }}
       - run: xvfb-run ./klementine check
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: ubuntu, path: out/person }
 
   macos:
     runs-on: macos-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
-      - run: brew install gtk+3 pygobject3 python@3.14 sox
-      - run: |
-          for p in "$(brew --prefix)"/bin/python3.*; do
-            if "$p" -c "import gi, tomllib" 2>/dev/null; then echo "HER_PYTHON=$p" >> "$GITHUB_ENV"; fi
-          done
-      - run: '"$HER_PYTHON" klementine check'
-      - run: '"$HER_PYTHON" klementine doctor'
+      - run: /usr/bin/python3 -m tests.person # Apple's Python, the only one a new Mac has
+      - run: ./klementine check
+        if: ${{ !cancelled() }}
+      - run: ./klementine doctor
+        if: ${{ !cancelled() }}
+      - run: for p in "$(brew --prefix)"/bin/python3.??; do "$p" -c "import gi" && "$p" -m unittest && break; done
+        if: ${{ !cancelled() }}
+        continue-on-error: true # they were written for Linux
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: macos, path: out/person }
 
   windows:
     runs-on: windows-latest
-    continue-on-error: true
-    defaults:
-      run:
-        shell: msys2 {0}
     steps:
       - uses: actions/checkout@v7
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          install: >-
-            mingw-w64-ucrt-x86_64-gtk3
-            mingw-w64-ucrt-x86_64-python-gobject
-            mingw-w64-ucrt-x86_64-python-cairo
-            mingw-w64-ucrt-x86_64-sox
-      - run: python klementine check
-      - run: python klementine doctor
+      - run: Rename-Item C:\msys64 C:\msys64-of-github # a person's Windows does not have it
+      - run: python -m tests.person
+      - run: .\klementine.cmd check
+        if: ${{ !cancelled() }}
+      - run: .\klementine.cmd doctor
+        if: ${{ !cancelled() }}
+      - run: C:\msys64\ucrt64\bin\python.exe -m unittest
+        if: ${{ !cancelled() }}
+        continue-on-error: true # they were written for Linux
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: windows, path: out/person }

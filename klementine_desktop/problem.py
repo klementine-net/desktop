@@ -25,6 +25,7 @@ class Problem(Exception):
         "no_key": "there is no key for the model",
         "no_shell": "there is no bash her commands can run in",
         "no_shortcut_here": "this desktop has no shortcuts she can set",
+        "not_moved_in": "the system did not let her write what moving in needs",
         "not_running": "she is not on the desktop",
         "plugin_failed": "a plugin broke while it worked on this; the report has the traceback",
         "plugin_slow": "a plugin's command did not answer the terminal in time",

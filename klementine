@@ -6,6 +6,8 @@ changed source does not come up, it starts the last version that did. That is wh
 nothing of hers for it, and why it keeps a copy.
 """
 
+import glob
+import importlib.util
 import os
 import shutil
 import signal
@@ -70,9 +72,45 @@ def supervise() -> int:
             return 1
 
 
+# What brings her what she needs, on the systems where the launcher can be started without it. On Windows
+# klementine.cmd sees to that.
+MISSING = {
+    "darwin": ["brew", "install", "gtk+3", "pygobject3", "python@3.14", "sox"],
+    "linux": ["sudo", "apt", "install", "python3-gi", "python3-gi-cairo", "gir1.2-gtk-3.0", "alsa-utils"],
+}
+
+
+def find_her_python():
+    """Goes on in a Python that has what she needs, if this one has not. Apple's own on a Mac is too old."""
+    if sys.platform in ("cygwin", "msys"):
+        sys.exit("Start klementine.cmd: this Python cannot open windows.")
+    if sys.version_info >= (3, 11) and importlib.util.find_spec("gi") and importlib.util.find_spec("cairo"):
+        return
+    brew = shutil.which("brew") or next((b for b in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if os.path.exists(b)), "")
+
+    def go_on():
+        for python in sorted(glob.glob(os.path.join(os.path.dirname(brew), "python3.*")), reverse=True) if brew else []:
+            if python[-1].isdigit() and not subprocess.run([python, "-c", "import gi, cairo, tomllib"], stderr=subprocess.DEVNULL).returncode:
+                os.execv(python, [python, *sys.argv])
+    go_on()
+    needs = MISSING.get("darwin" if sys.platform == "darwin" else "linux")
+    if sys.platform == "darwin" and not brew:
+        sys.exit("She needs a few things from Homebrew. Get it at https://brew.sh, then start her again.")
+    print("She needs a few things that are not here yet. This gets them:\n\n  " + " ".join(needs) + "\n", flush=True)
+    if not os.environ.get("KLEMENTINE_GET_PARTS"):  # which says yes beforehand, where nobody can answer
+        there = (brew or shutil.which(needs[0])) and sys.stdin and sys.stdin.isatty()
+        if not there or input("Run it? [y]es, [N]o ").strip().lower()[:1] != "y":
+            sys.exit(1)
+    if subprocess.run([brew or needs[0], *needs[1:]]).returncode:
+        sys.exit("That did not work. INSTALL.md says what she needs.")
+    if brew:
+        go_on()
+        sys.exit("Homebrew has no Python with her window toolkit at the moment. INSTALL.md says how to find one.")
+    os.execv(sys.executable, [sys.executable, *sys.argv])
+
+
 if __name__ == "__main__":
-    if sys.version_info < (3, 11) or sys.platform in ("cygwin", "msys"):
-        sys.exit(f"{sys.executable} is not a Python she can use. INSTALL.md says which one is.")
+    find_her_python()
     if sys.argv[1:2] == ["run"]:
         sys.exit(supervise())
     sys.path.insert(0, str(HERE))
