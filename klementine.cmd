@@ -13,6 +13,11 @@ if errorlevel 2 goto failed
 winget install --id MSYS2.MSYS2 --exact --source winget
 call :find
 if defined ROOT goto parts
+echo Once more, with winget's catalogue fetched first: on a new Windows it can be missing.
+winget source update --name winget
+winget install --id MSYS2.MSYS2 --exact --source winget
+call :find
+if defined ROOT goto parts
 echo MSYS2 is still not there. Get it at https://www.msys2.org and start this again.
 goto failed
 
