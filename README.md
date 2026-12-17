@@ -166,9 +166,9 @@ is in one file, [`system.py`](klementine_desktop/system.py).
 
 - **Not a chat window.** [Clippy](https://github.com/felixrieseberg/clippy), a homage to the old one, lets you
   chat with models that run on your own computer. She does things on it.
-- **Not built for everybody.** [OpenClaw](https://github.com/openclaw/openclaw) brings a large set of tools and
-  answers on WhatsApp, Telegram and many more, so that it fits everyone. She brings one tool. What you want beyond
-  that she writes herself, for you and nobody else.
+- **Not made for everyone.** [OpenClaw](https://github.com/openclaw/openclaw) comes with a large set of tools and
+  talks to WhatsApp, Telegram and many more, so that it fits everybody. She can do all of that too, when you want
+  it: what she is missing she writes herself, and nothing else. So she stays small, and she fits one person: you.
 - **Not dictation.** [Whisper](https://github.com/openai/whisper) and the apps built on such models turn your
   voice into text. For her that is only the beginning: it is how she hears you.
 
@@ -176,14 +176,13 @@ is in one file, [`system.py`](klementine_desktop/system.py).
 
 What comes next, roughly in this order:
 
-1. **Everyday use.** With a key and a microphone, for weeks and not for a demo.
-2. **Web search.** She can read a page whose address she knows. She should find it herself, with a search service
-   of your choice.
-3. **Using a browser.** Many sites are made by scripts, and she sees little or nothing of them. With a browser of her own
+1. **Web search.** She can read a page whose address she knows. She should find it herself: with the model's own
+   search where it has one, and with a search service of your choice where it has none.
+2. **Using a browser.** Many sites are made by scripts, and she sees little or nothing of them. With a browser of her own
    she can look up a train on [bahn.de](https://www.bahn.de): pick the day, compare the connections, show you the
-   best one. She stops before anything is bought or sent: that part is yours.
-4. **A safe mode.** Folders she stays in, things she never does, and commands that run closed off from the rest.
-5. **A simpler way in.** One file to download and open on Windows and macOS, with everything she needs inside.
+   best one. Or keep an eye on a ticket shop that is built that way. She stops before anything is bought or sent:
+   that part is yours.
+3. **A safe mode.** Folders she stays in, things she never does, and commands that run closed off from the rest.
 
 Missing something? [Say so](https://github.com/klementine-net/desktop/issues).
 
