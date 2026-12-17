@@ -192,6 +192,7 @@ Missing something? [Say so](https://github.com/klementine-net/desktop/issues).
 ## Contributing
 
 The most useful thing right now is to try her and [say what broke](https://github.com/klementine-net/desktop/issues).
+To share a plugin or change her, see [CONTRIBUTING.md](CONTRIBUTING.md).
 Found a way to make her do what she should not? See [SECURITY.md](SECURITY.md).
 
 `/usr/bin/python3 -m unittest` runs the tests; they need no key and open no window. For every change GitHub also uses her

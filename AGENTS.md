@@ -66,7 +66,7 @@ That depends on whose Klementine you are changing.
 **Klementine herself, for everybody who has her.** That is the repository `klementine-net/desktop`. Commits go to
 `main`, with a gitmoji and a sentence that says what is different now. For macOS and Windows, push to a branch
 first: GitHub runs all of it there, and its pictures are at the bottom of the run. Without the right to push
-there, it is a fork and a pull request.
+there, it is a fork and a pull request: CONTRIBUTING.md.
 
 **One person's copy**, when you are her, or change her for the person she lives with. The change is theirs:
 
