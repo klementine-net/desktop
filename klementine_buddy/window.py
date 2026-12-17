@@ -24,6 +24,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
 from . import system  # noqa: E402
 from .face import rgb  # noqa: E402
+from .field import Draft, Hands, Wave  # noqa: E402
 from .motion import Motion  # noqa: E402
 
 WIDTH = 344
@@ -34,7 +35,8 @@ TAIL = 10
 BREATHS = 12  # frames a second while nothing but her breath moves
 PADDING = 14
 INSIDE = WIDTH - 2 * (MARGIN + PADDING)
-TEXT_HEIGHT, COMMAND_HEIGHT = 280, 170  # before they scroll
+TEXT_HEIGHT, COMMAND_HEIGHT, DRAFT_HEIGHT = 280, 170, 190  # before they scroll
+OVER = 12  # how far the buttons hang over the bubble's edge
 
 # Flat: one hairline and no shadow. The accent is what you press, and where you type.
 LIGHT = dict(card="#fffdf9", ink="#24231d", quiet="#6b675c", line="#d8cfbf", field="#f3ede2", accent="#ff8432")
@@ -47,10 +49,9 @@ window.klementine {{ background: transparent; }}
 .klementine label.quiet {{ color: {quiet}; font-size: 90%; }}
 .klementine label.command {{ background: {field}; border-radius: 10px; padding: 10px; font-family: monospace; font-size: 90%; }}
 .klementine label link {{ color: {ink}; text-decoration-line: underline; }}
-.klementine entry {{ background: {field}; color: {ink}; caret-color: {accent}; border: 1px solid transparent;
-  border-radius: 12px; min-height: 38px; padding: 0 12px; box-shadow: none; outline: none; }}
-.klementine entry:focus {{ border-color: {accent}; }}
-.klementine entry selection {{ background: {accent}; color: #24231d; }}
+.klementine textview, .klementine textview text {{ background: transparent; color: {ink}; caret-color: {accent}; }}
+.klementine textview text selection {{ background: {accent}; color: #24231d; }}
+.klementine separator {{ background: {line}; min-height: 1px; }}
 .klementine button {{ background: {field}; color: {ink}; border: 1px solid transparent; border-radius: 12px; min-height: 36px;
   min-width: 36px; padding: 0 12px; box-shadow: none; text-shadow: none; outline: none; }}
 .klementine button label {{ color: inherit; }}
@@ -61,9 +62,23 @@ window.klementine {{ background: transparent; }}
 .klementine button.main:hover {{ background: shade({accent}, 0.94); }}
 .klementine button.entry {{ background: transparent; }}
 .klementine button.entry:hover, .klementine button.entry:focus {{ background: {field}; border-color: transparent; }}
-.klementine button.mic {{ padding: 0; min-width: 38px; }}
+.klementine button.hand {{ padding: 0; min-width: 34px; min-height: 34px; }}
+.klementine button.mic {{ background: transparent; color: {quiet}; }}
+.klementine button.mic:hover {{ background: {field}; }}
+.klementine button.mic.on {{ background: {ink}; color: {card}; }}
+.klementine button.go {{ background: {accent}; color: #24231d; }}
+.klementine button.go:hover {{ background: shade({accent}, 0.94); }}
+.klementine button.go:disabled {{ background: {field}; color: {quiet}; opacity: 1; }}
+.klementine .edge button.hand {{ border-radius: 18px; border-color: {line}; }}
+.klementine .edge button.mic, .klementine .edge button.go:disabled {{ background: {card}; }}
+.klementine .edge button.mic.on {{ background: {ink}; border-color: {ink}; }}
+.klementine .edge button.go {{ border-color: {accent}; }}
+.klementine .edge button.go:disabled {{ border-color: {line}; }}
+.klementine .edge button.hand:focus {{ border-color: {ink}; }}
 .klementine scrolledwindow, .klementine viewport {{ background: transparent; }}
-.klementine undershoot, .klementine overshoot {{ background: none; border: none; }}
+.klementine scrolledwindow undershoot, .klementine scrolledwindow overshoot,
+.klementine scrolledwindow undershoot.top, .klementine scrolledwindow undershoot.bottom {{
+  background: none; border: none; box-shadow: none; }}
 .klementine scrollbar, .klementine scrollbar * {{ min-height: 0; min-width: 0; background: transparent; border: none; }}
 .klementine scrollbar slider {{ min-width: 4px; background: {line}; border-radius: 4px; }}
 """
@@ -273,23 +288,26 @@ class Bubble(Gtk.Window):
     """Her speech bubble. `show_view` says what it holds; exactly one view at a time:
 
     field      you may type or speak
-    listening  she records you
     working    she thinks or runs a command
     asking     she wants to run a command and waits for you
-    answer     what she said, and a field to write back
+    answer     what she said, and room to write back
     help       she needs something from you, with the one button for it
     note       a word from her that wants no answer; it never takes the keyboard
     menu       what a right-click on her offers
+
+    `buttons` says where the two for talking and sending are: on the bubble's "edge", "inside" it under
+    your text, or "none": then a click on her makes her listen, and Enter sends.
     """
 
-    def __init__(self, name: str, theme: str):
+    def __init__(self, name: str, theme: str, buttons: str = "edge"):
         super().__init__(title=name, type_hint=system.kind_of_window())
         _transparent(self)
         self.view = ""
         self._beside: tuple[Motion, Gdk.Rectangle] | None = None
         self.below = False  # whether it hangs under her, when there is no room above
         self.tail_x = WIDTH / 2
-        self.on_send: Callable[[str], None] = lambda text: None
+        self.on_the_left = False  # the buttons, when they are on the edge
+        self.on_send: Callable[[], None] = lambda: None
         self.on_listen: Callable[[], None] = lambda: None
         self.on_escape: Callable[[], None] = lambda: None
         self.on_stop: Callable[[], None] = lambda: None
@@ -301,6 +319,7 @@ class Bubble(Gtk.Window):
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self._provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.set_theme(theme)
         self._build()
+        self.arrange(buttons)
         self.connect("draw", self._draw)
         self.connect("key-press-event", self._key)
         self.connect("notify::is-active", lambda *_: None if self.is_active() else self.on_left())
@@ -316,6 +335,8 @@ class Bubble(Gtk.Window):
         else:
             dark = theme == "dark"
         self.colours = DARK if dark else LIGHT
+        if hasattr(self, "draft"):
+            self.draft.quiet = self.wave.quiet = self.colours["quiet"]
         self._provider.load_from_data(CSS.format(**self.colours, padding=PADDING).encode())
 
     def _build(self) -> None:
@@ -347,20 +368,20 @@ class Bubble(Gtk.Window):
         for button in (self.run, self.run_all, self.no):
             self.answers.pack_start(button, True, True, 0)
         self.action = self._button("", lambda: self.on_action(), main=True)
-        self.entry = Gtk.Entry()
-        self.hint = "What can I do?"
-        self.entry.connect("activate", self._send)
-        self.entry.connect_after("draw", self._draw_hint)
-        self.mic = Gtk.Button.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.BUTTON)
-        self.mic.set_tooltip_text("Speak")
-        self.mic.get_style_context().add_class("mic")
-        self.mic.get_accessible().set_name("Speak")
-        self.mic.connect("clicked", lambda _: self.on_listen())
-        self.field = Gtk.Box(spacing=8)
-        self.field.pack_start(self.entry, True, True, 0)
-        self.field.pack_end(self.mic, False, False, 0)
+        self.rule = Gtk.Separator()
+        self.draft = Draft(INSIDE, DRAFT_HEIGHT)
+        self.draft.on_enter, self.draft.on_change = lambda: self.on_send(), self._drafted
+        self.wave = Wave()
+        self.draft.quiet = self.wave.quiet = self.colours["quiet"]
+        self.hands = Hands()
+        self.hands.mic.connect("clicked", lambda _: self.on_listen())
+        self.hands.go.connect("clicked", lambda _: self.on_send())
+        self.row = Gtk.Box(spacing=8)
+        self.row.pack_start(self.wave, True, True, 0)
+        self.hearing = ""
+        self.hands.go.set_sensitive(False)
         self.menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        for part in (self.scroll, self.command_scroll, self.progress, self.answers, self.action, self.field, self.menu):
+        for part in (self.scroll, self.command_scroll, self.progress, self.answers, self.action, self.rule, self.draft, self.row, self.menu):
             part.set_no_show_all(True)
             for child in (part.get_children() if isinstance(part, Gtk.Container) else []):
                 child.show_all()
@@ -369,8 +390,12 @@ class Bubble(Gtk.Window):
         self.holder.pack_end(self.card, False, False, 0)
         self.card.set_margin_start(MARGIN)
         self.card.set_margin_end(MARGIN)
-        self.add(self.holder)
+        self.over = Gtk.Overlay()  # for what hangs over the edge of the card
+        self.over.add(self.holder)
+        self.add(self.over)
+        self.over.show()
         self.card.connect("size-allocate", lambda *_: self._reshape())
+        self.over.connect("get-child-position", self._on_the_edge)
         self.card.show()
         self.holder.show()
 
@@ -381,14 +406,43 @@ class Bubble(Gtk.Window):
             button.get_style_context().add_class("main")
         return button
 
+    def arrange(self, buttons: str) -> None:
+        """Puts the buttons where the settings want them."""
+        self.buttons = buttons if buttons in ("inside", "none") else "edge"
+        if self.hands.get_parent():
+            self.hands.get_parent().remove(self.hands)
+        style = self.hands.get_style_context()
+        (style.add_class if self.buttons == "edge" else style.remove_class)("edge")
+        if self.buttons == "inside":
+            self.row.pack_end(self.hands, False, False, 0)
+        elif self.buttons == "edge":
+            self.over.add_overlay(self.hands)
+        self.wave.set_size_request(-1, 34 if self.buttons == "inside" else 16)
+        if self.view:
+            self._show_parts()
+
+    def _on_the_edge(self, _over: Gtk.Overlay, hands: Gtk.Widget, place: Gdk.Rectangle) -> bool:
+        a, size = self.card.get_allocation(), hands.get_preferred_size()[1]
+        place.width, place.height = size.width, size.height
+        place.x = a.x + PADDING if self.on_the_left else a.x + a.width - PADDING - size.width
+        place.y = a.y + a.height - size.height + OVER
+        return True
+
+    def _choose_the_edge(self) -> None:
+        """The buttons hang where the tail is not, and the wave ends before them."""
+        taken = self.hands.get_preferred_width()[1] + 12 if self.buttons == "edge" else 0
+        self.on_the_left = not self.below and self.tail_x > WIDTH - MARGIN - PADDING - taken
+        self.row.set_margin_start(taken if self.on_the_left else 0)
+        self.row.set_margin_end(0 if self.on_the_left else taken)
+        self.over.queue_resize()
+
     # ---- what it holds -------------------------------------------------------------------------
 
     PARTS = {
-        "field": ("field",),
-        "listening": ("progress",),
+        "field": ("draft", "row"),
         "working": ("scroll", "progress"),
         "asking": ("scroll", "command_scroll", "answers"),
-        "answer": ("scroll", "field"),
+        "answer": ("scroll", "rule", "draft", "row"),
         "help": ("scroll", "action"),
         "note": ("scroll",),
         "menu": ("menu",),
@@ -401,26 +455,54 @@ class Bubble(Gtk.Window):
         self.command.set_text(command)
         _fit(self.command_scroll, self.command, COMMAND_HEIGHT)
         self.action.set_label(action)
-        self.stop.set_label("Done" if view == "listening" else "Stop")
         self.stop.show()
-        for name in ("scroll", "command_scroll", "progress", "answers", "action", "field", "menu"):
-            wanted = name in self.PARTS[view] and not (name == "scroll" and not text) and not (name == "action" and not action)
-            getattr(self, name).set_visible(wanted)
+        self._show_parts()
         if view == "asking":
             # A key meant for something else must not run a command that just came up.
             self.run.set_sensitive(False)
             self.run_all.set_sensitive(False)
             GLib.timeout_add(600, self._let_run)
         elif view in ("field", "answer"):
-            self.entry.grab_focus()
+            self.draft.view.grab_focus()
         elif view == "help":
             self.action.grab_focus()
-        elif view == "listening":
-            self.stop.grab_focus()
         self.scroll.set_can_focus(view != "working")  # so that the first Tab there finds Stop
         if self.get_focus() and not self.get_focus().is_visible():
             self.set_focus(None)
         self._refit()
+
+    def _show_parts(self) -> None:
+        there = {"scroll": self.text.get_text(), "action": self.action.get_label(),
+                 "row": self.buttons != "none" or self.hearing}
+        for name in ("scroll", "command_scroll", "progress", "answers", "action", "rule", "draft", "row", "menu"):
+            getattr(self, name).set_visible(name in self.PARTS[self.view] and bool(there.get(name, True)))
+        self.hands.set_visible("draft" in self.PARTS[self.view])
+        self.wave.set_opacity(1 if self.hearing else 0)
+
+    def hear(self, state: str) -> None:
+        """"listening" while the microphone is on, "writing" until the last words are there, else ""."""
+        if state == "listening" and self.hearing != state:
+            self.wave.begin()
+        self.hearing = state
+        self.hands.listening(state == "listening")
+        self.hands.mic.set_sensitive(state != "writing")
+        self.wave.words = "Writing it down" if state == "writing" else ""
+        self.wave.queue_draw()
+        self._drafted()
+        self._show_parts()
+        self._refit()
+
+    def _drafted(self) -> None:
+        """What you wrote has changed."""
+        self.hands.go.set_sensitive(bool(self.draft.text.strip()) or bool(self.hearing))
+        if self.view == "answer":
+            self._fit_text()
+        self._refit()
+
+    def _fit_text(self) -> None:
+        """Her answer gives way to a long one of yours."""
+        yours = max(0, self.draft.high - 22) if self.view == "answer" else 0
+        _fit(self.scroll, self.text, TEXT_HEIGHT - yours)
 
     def show_menu(self, entries: list[tuple[str, Callable[[], None]]]) -> None:
         for old in self.menu.get_children():
@@ -447,7 +529,7 @@ class Bubble(Gtk.Window):
             self.text.set_markup(markup(text))
         except GLib.Error:
             self.text.set_text(text)
-        _fit(self.scroll, self.text, TEXT_HEIGHT)
+        self._fit_text()
         if self.view in ("working", "answer", "note", "help", "asking"):
             self.scroll.set_visible(bool(text))
         self._refit()
@@ -458,22 +540,6 @@ class Bubble(Gtk.Window):
         bar = self.scroll.get_vadjustment()
         bar.set_value(bar.get_upper())
         return False
-
-    def _draw_hint(self, entry: Gtk.Entry, ctx: cairo.Context) -> bool:
-        """GTK's own placeholder goes away as soon as the field has the keyboard, which is always."""
-        if not entry.get_text():
-            layout = entry.create_pango_layout(self.hint)
-            _, size = layout.get_pixel_extents()
-            ctx.set_source_rgb(*rgb(self.colours["quiet"]))
-            ctx.move_to(13, (entry.get_allocated_height() - size.height) / 2)
-            PangoCairo.show_layout(ctx, layout)
-        return False
-
-    def _send(self, _entry: Gtk.Entry) -> None:
-        text = self.entry.get_text().strip()
-        if text:
-            self.entry.set_text("")
-            self.on_send(text)
 
     def _hover(self, inside: bool, event: Gdk.EventCrossing) -> bool:
         if event.detail != Gdk.NotifyType.INFERIOR:
@@ -492,6 +558,8 @@ class Bubble(Gtk.Window):
         self.set_accept_focus(with_keyboard)
         self.set_focus_on_map(with_keyboard)
         self.show()
+        if self.view in ("field", "answer"):  # a hidden window does not keep what had the focus
+            self.draft.view.grab_focus()
         if with_keyboard:
             system.take_keyboard(self)
         self._reshape()
@@ -520,6 +588,7 @@ class Bubble(Gtk.Window):
             self.card.set_margin_bottom(max(0, min(y + HEIGHT - head, HEIGHT - high)) + TAIL + MARGIN)
             self.card.set_margin_top(MARGIN)
         self.tail_x = max(MARGIN + RADIUS + 12, min(WIDTH - MARGIN - RADIUS - 12, motion.x - x))
+        self._choose_the_edge()
         self.move(x, y)
         self.queue_draw()
 
@@ -532,7 +601,11 @@ class Bubble(Gtk.Window):
     def _reshape(self) -> None:
         if self.get_window():
             a = self.card.get_allocation()
-            self.get_window().input_shape_combine_region(cairo.Region(cairo.RectangleInt(a.x, a.y, a.width, a.height)), 0, 0)
+            region = cairo.Region(cairo.RectangleInt(a.x, a.y, a.width, a.height))
+            if self.buttons == "edge" and self.hands.get_visible():
+                b = self.hands.get_allocation()
+                region.union(cairo.RectangleInt(b.x, b.y, b.width, b.height))
+            self.get_window().input_shape_combine_region(region, 0, 0)
             self.queue_draw()
 
     def _draw(self, _widget: Gtk.Widget, ctx: cairo.Context) -> bool:

@@ -47,9 +47,11 @@ be the first, and something will probably need a correction.
 
 ## With her
 
-- **The shortcut** opens her field. Press it again while the field is empty and she listens; stop
-  talking and she starts. `Escape` closes the bubble, and the keyboard goes back to where you were.
-- **A click** does the same as the shortcut, a **right-click** opens her menu. Drag her anywhere.
+- **The shortcut** opens her bubble, and you write right into it. Press it again and she listens: what
+  you say appears in the bubble at every pause, between what you typed. Press it once more and she stops.
+  `Enter` sends it, `Shift+Enter` begins a new line. `Escape` closes the bubble, and the keyboard goes
+  back to where you were; what you wrote is still there the next time.
+- **A click** on her opens and closes the bubble, a **right-click** opens her menu. Drag her anywhere.
   Stroke her with the pointer and see.
 - **Before a command** she shows it. *Run* allows this one, *Run all* the rest of this request, *No*
   tells her to find another way.
@@ -75,6 +77,10 @@ provider = "openai"
 name = "qwen3:14b"
 api_base = "http://localhost:11434/v1"
 ```
+
+**Her bubble** has its two buttons, for talking and for sending, on its edge. `buttons` under `[window]`
+puts them inside, or leaves them out: then you click on her to talk. With `send = "pause"` under
+`[voice]`, what you said goes off by itself when you stop talking.
 
 **Your voice** becomes text on the server you name in `[voice]`, or with a program on your own computer
 (`engine = "command"`, for example whisper.cpp). Anthropic has no service for it, so with Claude alone

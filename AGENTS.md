@@ -13,7 +13,7 @@ a computer, go to INSTALL.md. If you are her, working on your own source: this i
 | `face.py` | How she looks: shapes, faces, and `draw`. No time, no state. |
 | `motion.py` | How she moves. No windows: the tests and `tools/render.py` run the same code. |
 | `moves.py`, `worn.py` | Her animations, each a function of time, and what sits on her head. |
-| `window.py` | Her two windows, the body and the bubble. |
+| `window.py`, `field.py` | Her two windows, the body and the bubble, and what you write into. |
 | `plugins.py`, `docs/plugins.md` | What a plugin may do. The two change together. |
 | `voice.py`, `remote.py`, `install.py` | The microphone, the door for `klementine ...`, moving in and out. |
 | `system.py` | Everything that differs between Linux, macOS and Windows. |

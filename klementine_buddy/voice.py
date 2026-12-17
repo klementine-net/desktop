@@ -1,4 +1,4 @@
-"""Her ears: record until you stop talking, then let a server or a program write it down."""
+"""Her ears: record what you say, and let a server or a program write it down, pause by pause."""
 
 from __future__ import annotations
 
@@ -21,7 +21,10 @@ from .problem import Problem
 
 RATE = 16000
 CHUNK = RATE // 20  # 50 ms
-PATIENCE = 8  # seconds she waits for the first word
+PAUSE = 0.8  # seconds of quiet after which the words so far are written down
+BREATHLESS = 12  # seconds of talking after which half of that is enough
+PATIENCE = 20  # seconds of quiet after which she stops listening: no microphone stays on by itself
+LEAD = RATE * 2 // 5  # what she keeps from before the first sound, so that no word loses its beginning
 QUIETEST = 250  # below this level (of 32768) nothing counts as speech
 
 
@@ -32,14 +35,16 @@ def ready(config: Config) -> None:
         raise Problem("voice_off", "The voice is switched off in [voice].")
     if voice["engine"] not in ("openai", "command"):
         raise Problem("bad_config", f'voice.engine is "openai", "command" or "off", not "{voice["engine"]}".')
+    if voice["send"] not in ("enter", "pause"):
+        raise Problem("bad_config", f'voice.send is "enter" or "pause", not "{voice["send"]}".')
     if voice["engine"] == "openai" and not config.key("voice") and "://localhost" not in voice["api_base"] \
             and "://127.0.0.1" not in voice["api_base"]:
         raise Problem("voice_key", "There is no key for turning speech into text.")
 
 
 class Recorder:
-    """One recording. `on_level` gets the loudness, 0..1; `stop()` ends it and keeps what was said,
-    `cancel()` throws it away."""
+    """One recording. `on_level` gets the loudness, 0..1, twenty times a second; `stop()` ends it and
+    keeps what was said, `cancel()` throws it away."""
 
     def __init__(self, config: Config, on_level: Callable[[float], None] = lambda level: None):
         self.config, self.on_level = config, on_level
@@ -54,8 +59,10 @@ class Recorder:
         self.cancelled = True
         self._stop.set()
 
-    def record(self, file: Path) -> None:
-        """Blocks until it is over, and writes a WAV. Raises Problem when there is nothing in it."""
+    def record(self, folder: Path, on_part: Callable[[Path], None]) -> None:
+        """Blocks until it is over. Each time you pause, what you said since the last pause goes to
+        `on_part` as a WAV in this folder, so that your words can appear while you go on talking.
+        Raises Problem when there was nothing to hear."""
         voice = self.config["voice"]
         program, *options = voice["recorder"] or system.microphone()
         try:
@@ -63,19 +70,33 @@ class Recorder:
                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, **system.quietly())
         except OSError as exc:
             raise Problem("voice_microphone", f"I can't start {program}: {exc.strerror}.") from exc
-        samples = array("h")
-        listener = Endpoint(voice["silence"])
+        patience = voice["silence"] if voice["send"] == "pause" else PATIENCE
+        samples, total, parts, ear = array("h"), 0, 0, Ear()
+
+        def hand_over() -> None:
+            nonlocal samples, parts
+            parts += 1
+            on_part(_wav(folder / f"{parts}.wav", samples))
+            samples = array("h")
+            ear.spoke = False
         try:
-            while not self._stop.is_set() and len(samples) < voice["longest"] * RATE:
+            while not self._stop.is_set() and total < voice["longest"] * RATE:
                 chunk = source.stdout.read(CHUNK * 2)
                 if len(chunk) < 2:
                     break
-                part = array("h", chunk[:len(chunk) // 2 * 2])
-                samples.extend(part)
-                self.loudest = max(self.loudest, max(part), -min(part))
-                over = listener.hear(part)
-                self.on_level(listener.level)
-                if over:
+                piece = array("h", chunk[:len(chunk) // 2 * 2])
+                samples.extend(piece)
+                total += len(piece)
+                self.loudest = max(self.loudest, max(piece), -min(piece))
+                ear.hear(piece)
+                self.on_level(ear.level)
+                if ear.spoke:
+                    # Somebody who talks on and on gets cut at a shorter breath.
+                    if ear.quiet >= (PAUSE if len(samples) < BREATHLESS * RATE else PAUSE / 2):
+                        hand_over()
+                else:
+                    del samples[:-LEAD]
+                if ear.quiet >= (patience if parts else PATIENCE):
                     break
         finally:
             source.terminate()
@@ -83,59 +104,59 @@ class Recorder:
                 complaint = source.stderr.read().decode("utf-8", "replace").strip()
         if self.cancelled:
             return
-        if not samples:
+        if not total:
             raise Problem("voice_microphone", f"The microphone gave me nothing. {complaint}".strip())
-        if not listener.spoke:
+        if ear.spoke:
+            hand_over()
+        if not parts:
             raise Problem("voice_silent", "Nothing was said.")
-        with wave.open(str(file), "wb") as out:
-            out.setnchannels(1)
-            out.setsampwidth(2)
-            out.setframerate(RATE)
-            out.writeframes(samples.tobytes())
 
 
-class Endpoint:
-    """Notices when somebody starts to talk and when they are done, from loudness alone."""
+def _wav(file: Path, samples: array) -> Path:
+    with wave.open(str(file), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(RATE)
+        out.writeframes(samples.tobytes())
+    return file
 
-    def __init__(self, silence: float):
-        self.silence = silence
+
+class Ear:
+    """Notices when somebody talks and when they pause, from loudness alone."""
+
+    def __init__(self) -> None:
         self.noise = 0.0  # what the room sounds like
-        self.spoke = False
+        self.spoke = False  # since somebody last set it back
         self.level = 0.0
-        self.heard = 0.0  # seconds of sound so far
+        self.quiet = 0.0  # seconds since the last sound
+        self._heard = 0.0  # seconds so far
         self._loud = 0.0  # seconds of speech in a row
-        self._quiet = 0.0  # seconds of quiet since
 
-    def hear(self, part: array) -> bool:
-        """Takes the next piece; True when the recording should end."""
-        seconds = len(part) / RATE
-        rms = math.sqrt(sum(s * s for s in part) / max(1, len(part)))
-        if self.heard < 0.2:
+    def hear(self, piece: array) -> None:
+        seconds = len(piece) / RATE
+        rms = math.sqrt(sum(s * s for s in piece) / max(1, len(piece)))
+        if self._heard < 0.2:
             self.noise = max(self.noise, min(rms, 1200))
         elif rms < self.noise:
             self.noise += (rms - self.noise) * 0.2
-        self.heard += seconds
+        self._heard += seconds
         threshold = max(QUIETEST, self.noise * 2.4)
         self.level = min(1.0, max(0.0, (rms - threshold * 0.6) / 5000)) ** 0.5
         if rms > threshold:
             self._loud += seconds
-            self._quiet = 0.0
+            self.quiet = 0.0
             if self._loud >= 0.15:
                 self.spoke = True
         else:
             self._loud = 0.0
-            self._quiet += seconds
-        return self._quiet >= (self.silence if self.spoke else PATIENCE)
+            self.quiet += seconds
 
 
-def write_down(config: Config, file: Path) -> str:
-    """The words in a WAV file."""
+def write_down(config: Config, file: Path, before: str = "") -> str:
+    """The words in a WAV file, "" when there are none. `before` is what was said just before it."""
     ready(config)
-    text = _by_command(config, file) if config["voice"]["engine"] == "command" else _by_server(config, file)
-    text = " ".join(text.split())
-    if not text:
-        raise Problem("voice_silent", "Nothing was said.")
-    return text
+    text = _by_command(config, file) if config["voice"]["engine"] == "command" else _by_server(config, file, before)
+    return " ".join(text.split())
 
 
 def _by_command(config: Config, file: Path) -> str:
@@ -150,12 +171,13 @@ def _by_command(config: Config, file: Path) -> str:
     return done.stdout
 
 
-def _by_server(config: Config, file: Path) -> str:
+def _by_server(config: Config, file: Path, before: str) -> str:
     voice = config["voice"]
     edge = uuid.uuid4().hex
-    fields = {"model": voice["model"], "response_format": "json", **({"language": voice["language"]} if voice["language"] else {})}
+    fields = {"model": voice["model"], "response_format": "json", "language": voice["language"],
+              "prompt": before[-400:]}  # so that a sentence goes on after a pause instead of beginning again
     body = b"".join(
-        f'--{edge}\r\ncontent-disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode() for name, value in fields.items())
+        f'--{edge}\r\ncontent-disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode() for name, value in fields.items() if value)
     body += (f'--{edge}\r\ncontent-disposition: form-data; name="file"; filename="voice.wav"\r\n'
              "content-type: audio/wav\r\n\r\n").encode() + file.read_bytes() + f"\r\n--{edge}--\r\n".encode()
     key = config.key("voice")

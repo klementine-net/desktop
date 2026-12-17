@@ -25,25 +25,53 @@ for seconds, loud in {parts}:
 
 class Voice(OwnFolders):
     def hears(self, parts, *script, **more):
+        """Records this and returns how long each part is that was handed over, in seconds."""
         self.server = self.serve(*script)
-        config = Config({"voice": {"api_base": self.server.base, "api_key": "k", "silence": 1.0,
-                                   "recorder": [sys.executable, "-c", MICROPHONE.format(parts=parts)], **more}})
-        file = self.home / "voice.wav"
-        self.recorder = voice.Recorder(config)
-        self.recorder.record(file)
-        return file, config
+        self.config = Config({"voice": {"api_base": self.server.base, "api_key": "k",
+                                        "recorder": [sys.executable, "-c", MICROPHONE.format(parts=parts)], **more}})
+        self.recorder, self.files = voice.Recorder(self.config), []
+        self.recorder.record(self.home, self.files.append)
+        return [file.stat().st_size / 32000 for file in self.files]
 
-    def test_stops_after_you_do_and_returns_the_words(self):
-        file, config = self.hears([(0.5, 40), (1.5, 6000), (0.4, 40), (0.6, 6000), (9, 40)], " Hello  there. ")
-        self.assertAlmostEqual(file.stat().st_size / 32000, 4.0, delta=0.15)  # all of it, and one second of quiet
-        self.assertEqual(voice.write_down(config, file), "Hello there.")
+    def test_hands_over_what_you_said_at_every_pause(self):
+        lengths = self.hears([(3, 40), (1.5, 6000), (0.4, 40), (0.6, 6000), (1, 40), (2, 6000), (0.1, 40)])
+        # A short breath does not cut, a pause does; the long quiet before the first word is left out.
+        self.assertEqual(len(lengths), 2)
+        self.assertAlmostEqual(lengths[0], 0.4 + 1.5 + 0.4 + 0.6 + 0.8, delta=0.15)
+        self.assertAlmostEqual(lengths[1], 0.2 + 2 + 0.1, delta=0.15)
+
+    def test_cuts_a_long_speech_at_a_shorter_breath(self):
+        self.assertEqual(len(self.hears([(0.5, 40), (13, 6000), (0.5, 40), (2, 6000)])), 2)
+
+    def test_goes_on_listening_until_you_have_been_quiet_for_long(self):
+        self.hears([(0.5, 40), (1, 6000), (15, 40), (1, 6000), (60, 40)])
+        self.assertEqual(len(self.files), 2)
+
+    def test_sends_by_itself_after_a_pause_when_the_settings_say_so(self):
+        self.hears([(0.5, 40), (1, 6000), (2, 40), (1, 6000), (9, 40)], send="pause", silence=1.5)
+        self.assertEqual(len(self.files), 1)
+
+    def test_stops_when_you_say_so(self):
+        self.config = Config({"voice": {"recorder": [sys.executable, "-c", MICROPHONE.format(parts=[(90, 6000)])]}})
+        recorder, files = voice.Recorder(self.config), []
+        recorder.on_level = lambda level: recorder.stop()
+        with self.assertRaises(Problem):  # nobody has said anything yet
+            recorder.record(self.home, files.append)
+        self.assertEqual(files, [])
+
+    def test_the_words_go_on_where_they_stopped(self):
+        self.hears([(0.5, 40), (1, 6000), (1, 40)], " Hello  there. ", "and then")
+        self.assertEqual(voice.write_down(self.config, self.files[0]), "Hello there.")
+        self.assertEqual(voice.write_down(self.config, self.files[0], "Hello there."), "and then")
         self.assertIn(b"gpt-4o-mini-transcribe", self.server.requests[0])
         self.assertIn(b"RIFF", self.server.requests[0])
+        self.assertNotIn(b'name="prompt"', self.server.requests[0])
+        self.assertIn(b'name="prompt"\r\n\r\nHello there.\r\n', self.server.requests[1])
         self.assertEqual(self.server.headers[0]["Authorization"], "Bearer k")
 
     def test_says_when_nobody_spoke(self):
         with self.assertRaises(Problem) as caught:
-            self.hears([(20, 40)])
+            self.hears([(30, 40)])
         self.assertEqual(caught.exception.code, "voice_silent")
 
     def test_says_when_there_is_no_microphone(self):
@@ -57,13 +85,14 @@ class Voice(OwnFolders):
         self.assertEqual(voice.write_down(config, Path("/a.wav")), "you said /a.wav")
 
     def test_a_refused_key_has_its_own_code(self):
-        file, config = self.hears([(1, 6000), (2, 0)], (401, {"error": "no"}))
+        self.hears([(1, 6000), (2, 0)], (401, {"error": "no"}))
         with self.assertRaises(Problem) as caught:
-            voice.write_down(config, file)
+            voice.write_down(self.config, self.files[0])
         self.assertEqual(caught.exception.code, "voice_key")
 
     def test_knows_before_it_listens_what_is_missing(self):
-        for over, code in (({}, "voice_key"), ({"engine": "off"}, "voice_off"), ({"engine": "magic"}, "bad_config")):
+        for over, code in (({}, "voice_key"), ({"engine": "off"}, "voice_off"), ({"engine": "magic"}, "bad_config"),
+                           ({"send": "soon"}, "bad_config")):
             with self.assertRaises(Problem) as caught:
                 voice.ready(Config({"voice": over}))
             self.assertEqual(caught.exception.code, code)

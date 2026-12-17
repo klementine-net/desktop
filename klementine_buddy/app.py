@@ -89,7 +89,7 @@ class Desk(Person):
 
 class App:
     """`doing` is what she is busy with, exactly one of: "nothing", "listening" (the microphone is
-    on), "hearing" (the voice becomes text), "turn" (she works on a request)."""
+    on), "hearing" (it is off, and the last words become text), "turn" (she works on a request)."""
 
     def __init__(self) -> None:
         self.data = data_dir()
@@ -103,7 +103,7 @@ class App:
         look = self.config["look"]
         self.motion = Motion(look["size"], {"body": look["body"], "ink": look["ink"]})
         self.body = Body(self.motion, self.config["name"])
-        self.bubble = Bubble(self.config["name"], look["theme"])
+        self.bubble = Bubble(self.config["name"], look["theme"], self.config["window"]["buttons"])
         self.harness = Harness(self.config)
         self.plugins = Plugins(self)
         self.doing = "nothing"
@@ -112,6 +112,7 @@ class App:
         self.code = 0
         self._words, self._fresh, self._showing = "", True, 0
         self._waiting: list[str] = []  # requests that came while she was busy
+        self._send_next = False  # you pressed Enter while she was still listening
         self._notes: list[tuple[str, str, str]] = []  # about what, the text, the face
         self._noted = ""  # what the note in the bubble is about
         self._action: Callable[[], None] = lambda: None
@@ -126,7 +127,7 @@ class App:
         body, bubble = self.body, self.bubble
         body.on_click, body.on_menu, body.on_pet, body.on_near = self.clicked, self.open_menu, self.petted, self.wake
         body.on_moved = self._bubble_follows
-        bubble.on_send, bubble.on_listen, bubble.on_escape = self.send, self.listen, self.escape
+        bubble.on_send, bubble.on_listen, bubble.on_escape = self.written, self.listen_or_stop, self.escape
         bubble.on_stop, bubble.on_left, bubble.on_answer = self.stop, self._left, self.answer
         bubble.on_action = lambda: self._action()
         self._be_calm_or_not()
@@ -229,7 +230,7 @@ class App:
     def _every_half_second(self) -> bool:
         now, behaviour = time.monotonic(), self.config["behaviour"]
         if self._hide_at and now > self._hide_at:
-            if self.bubble.read or self.bubble.entry.get_text():
+            if self.bubble.read or self.bubble.draft.text:
                 self._hide_at = now + 5
             else:
                 self.close_bubble()
@@ -313,8 +314,11 @@ class App:
             self.plugins.emit("petted")
 
     def clicked(self) -> None:
-        if self.bubble.get_visible() and self.doing != "listening":
-            self.close_bubble()
+        if self.bubble.get_visible() and self.bubble.buttons == "none" and self.bubble.view in ("field", "answer"):
+            self._open(with_keyboard=True)
+            self.listen_or_stop()
+        elif self.bubble.get_visible():
+            self.escape()
         else:
             self.call()
 
@@ -327,13 +331,12 @@ class App:
             self.stop()
         elif self.doing != "nothing":
             self._open(with_keyboard=True)
-        elif talk or (bubble.get_visible() and bubble.is_active() and bubble.view in ("field", "answer")
-                      and not bubble.entry.get_text()):
+        elif talk or (bubble.get_visible() and bubble.is_active() and bubble.view in ("field", "answer")):
             self.listen()
         else:
             if not (bubble.get_visible() and bubble.view == "answer"):
                 bubble.show_view("field")
-            bubble.hint = self._hint()
+            bubble.draft.hint = self._hint()
             self._hide_at = 0
             self._open(with_keyboard=True)
             self.motion.bounce()
@@ -343,6 +346,8 @@ class App:
             voice.ready(self.config)
         except Problem:
             return "What can I do?"
+        if self.bubble.buttons == "none":
+            return "Type, or click me to talk"
         keys = self.config["shortcut"]["call"]
         return f"Type, or {install.readable(keys)} to talk" if keys and install.can_set_shortcuts() and install.is_installed() else "What can I do?"
 
@@ -358,7 +363,8 @@ class App:
         self.bubble.hide()
 
     def escape(self) -> None:
-        """Escape closes the bubble. A microphone never stays on behind a closed one."""
+        """Escape closes the bubble; what you wrote is still there next time. A microphone never stays on
+        behind a closed one."""
         if self.recorder:
             self.recorder.cancel()
         self.close_bubble()
@@ -374,7 +380,7 @@ class App:
     def _left(self) -> None:
         """You went on in another window: an empty field and the menu go away by themselves."""
         view = self.bubble.view
-        if view == "menu" or view == "field" and not self.bubble.entry.get_text() and self.doing == "nothing":
+        if view == "menu" or view == "field" and not self.bubble.draft.text and self.doing == "nothing":
             self.close_bubble()
 
     def open_menu(self) -> None:
@@ -397,8 +403,22 @@ class App:
 
     # ---- a request -----------------------------------------------------------------------------
 
+    def written(self) -> None:
+        """You pressed Enter, or the button that does the same."""
+        if self.doing in ("listening", "hearing"):  # it goes off when the last words are there
+            self._send_next = True
+            self.stop()
+            return
+        text = self.bubble.draft.text.strip()
+        if text and self.doing == "nothing":
+            self.bubble.draft.text = ""
+            self.send(text)
+            if self.doing == "turn":
+                self._words = f"“{text}”"  # what you asked stays in sight until she answers
+                self.bubble.say(self._words)
+
     def send(self, text: str) -> None:
-        """What you typed, said, or a plugin asked for."""
+        """What you wrote, or what a plugin or `klementine ask` asked for."""
         if self.doing != "nothing":
             self._waiting.append(text)
             return
@@ -490,6 +510,7 @@ class App:
         if quietly and not self.bubble.get_visible():
             return
         self.bubble.show_view("answer", text=text)
+        self.bubble.draft.hint = "Write back"
         if not self.bubble.get_visible():
             self._open(with_keyboard=False)
         stays = self.config["window"]["answer_stays"]
@@ -503,9 +524,8 @@ class App:
             self._help(explain(problem), "Open settings", self.open_settings)
         else:
             self._answered(explain(problem))
-        if text and not self.bubble.entry.get_text():
-            self.bubble.entry.set_text(text)  # so that nothing you wrote is lost
-            self.bubble.entry.set_position(-1)
+        if text and not self.bubble.draft.text:
+            self.bubble.draft.text = text  # so that nothing you wrote is lost
 
     def _help(self, text: str, label: str, action: Callable[[], None]) -> None:
         self._action, self._hide_at = action, 0
@@ -523,7 +543,11 @@ class App:
 
     # ---- the voice -----------------------------------------------------------------------------
 
+    def listen_or_stop(self) -> None:
+        self.stop() if self.doing == "listening" else self.listen()
+
     def listen(self) -> None:
+        """Your words go into the bubble, where you are writing, until you stop her."""
         if self.doing != "nothing":
             return
         try:
@@ -532,45 +556,74 @@ class App:
             self._trouble(problem)
             return
         self.wake()
-        self.doing = "listening"
-        self._hide_at = 0
-        self.recorder = voice.Recorder(self.config, lambda level: setattr(self.motion, "level", level))
+        self.doing, self._hide_at, self._send_next = "listening", 0, self.config["voice"]["send"] == "pause"
+        self.recorder = voice.Recorder(self.config, self._hears)
         self.motion.set_mood("listening")
-        self.bubble.show_view("listening", status="Listening")
+        if self.bubble.view not in ("field", "answer") or not self.bubble.get_visible():
+            self.bubble.show_view("field")
+        self.bubble.draft.hint = "I'm listening"
+        self.bubble.hear("listening")
         self._open(with_keyboard=True)
         threading.Thread(target=self._record, args=(self.recorder,), daemon=True).start()
 
+    def _hears(self, level: float) -> None:
+        self.motion.level = level
+        self.bubble.wave.hear(level)
+
     def _record(self, recorder: voice.Recorder) -> None:
+        """Records in this thread and writes down in another: she goes on hearing meanwhile."""
+        parts: queue.Queue[Path | None] = queue.Queue()
+        troubles: list[Problem] = []
+
+        def write() -> None:
+            before = ""
+            while file := parts.get():
+                if recorder.cancelled or troubles:
+                    continue
+                try:
+                    words = voice.write_down(self.config, file, before)
+                except Problem as problem:
+                    troubles.append(problem)
+                    recorder.stop()
+                    continue
+                if words:
+                    before = f"{before} {words}".strip()
+                    on_main(self._add_words, recorder, words)
+        writer = threading.Thread(target=write, daemon=True)
+        writer.start()
         with tempfile.TemporaryDirectory(prefix="klementine-voice-") as folder:
-            file = Path(folder) / "voice.wav"
             try:
-                recorder.record(file)
-                if recorder.cancelled:
-                    on_main(self._heard, "")
-                    return
-                on_main(self._recorded)
-                on_main(self._heard, voice.write_down(self.config, file))
+                recorder.record(Path(folder), parts.put)
             except Problem as problem:
-                on_main(self._heard, problem)
+                troubles.append(problem)
+            on_main(self._recorded, recorder)
+            parts.put(None)
+            writer.join()
+        on_main(self._heard, recorder, troubles[0] if troubles else None)
 
-    def _recorded(self) -> None:
-        self.doing, self.recorder = "hearing", None
-        self.motion.set_mood("thinking")
-        self.bubble.show_view("working", status="Writing it down")
-        self.bubble.stop.hide()
+    def _add_words(self, recorder: voice.Recorder, words: str) -> None:
+        if recorder is self.recorder and not recorder.cancelled:
+            self.bubble.draft.insert(words)
 
-    def _heard(self, outcome: str | Problem) -> None:
+    def _recorded(self, recorder: voice.Recorder) -> None:
+        if recorder is self.recorder:
+            self.doing = "hearing"
+            self.motion.set_mood("thinking")
+            self.bubble.hear("writing")
+
+    def _heard(self, recorder: voice.Recorder, problem: Problem | None) -> None:
+        if recorder is not self.recorder:
+            return
         self.doing, self.recorder = "nothing", None
         self.motion.set_mood("resting")
-        if isinstance(outcome, Problem):
-            self._trouble(outcome)
-        elif outcome:
-            self.send(outcome)
-            if self.doing == "turn":
-                self._words = f"“{outcome}”"  # so you see what she understood, until she answers
-                self.bubble.say(self._words)
-        else:
-            self.close_bubble()
+        self.bubble.hear("")
+        self.bubble.draft.hint = "Write back" if self.bubble.view == "answer" else self._hint()
+        if recorder.cancelled:
+            return
+        if problem and not (problem.code == "voice_silent" and self.bubble.draft.text.strip()):
+            self._trouble(problem)
+        elif self._send_next:
+            self.written()
 
     # ---- what she says by herself --------------------------------------------------------------
 
@@ -681,6 +734,7 @@ class App:
             self.motion.size = look["size"]
             self.body.resize_to_her()
         self.bubble.set_theme(look["theme"])
+        self.bubble.arrange(config["window"]["buttons"])
         self._be_calm_or_not()
         self._plan_wandering()
         self._stay_on_screen()

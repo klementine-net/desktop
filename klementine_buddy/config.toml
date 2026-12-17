@@ -81,9 +81,12 @@ command = ["whisper-cli", "--no-prints", "--no-timestamps", "--language", "auto"
 # A program that writes raw 16-bit, 16 kHz, mono samples to its output until it is stopped.
 # Empty: arecord on Linux, SoX on macOS and Windows.
 recorder = []
-# Seconds of quiet after which she stops listening, and the longest she listens.
+# Your words appear in her bubble while you talk. "enter": they stay there, to be changed or added to,
+# until you press Enter. "pause": they go off by themselves once you were quiet for `silence` seconds.
+send = "enter"
 silence = 1.4
-longest = 60
+# The most seconds she listens in one go.
+longest = 300
 
 
 [look]
@@ -112,6 +115,9 @@ calm = false
 [window]
 # Where she stands at first: "left", "center" or "right", on the lower edge of the screen.
 start = "right"
+# Where the two buttons of her bubble are, for talking and for sending: on its "edge"; "inside" it, under
+# your text; or "none": then you click on her to talk, and Enter sends.
+buttons = "edge"
 # Seconds an answer stays when you neither read it with the mouse nor write back. 0: until you
 # close it.
 answer_stays = 60

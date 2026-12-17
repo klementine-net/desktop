@@ -150,7 +150,7 @@ def _ears(config: Config, folder: Path, listen: bool) -> str:
     recorder = Recorder(config)
     threading.Timer(2, recorder.stop).start()
     try:
-        recorder.record(folder / "ears.wav")
+        recorder.record(folder, lambda _part: None)
     except Problem as problem:
         if problem.code != "voice_silent":  # nobody has to speak for this
             raise
