@@ -20,6 +20,7 @@ HELP = """Klementine. She'll figure it out.
   klementine -p "TEXT"        one request right here in the terminal, without her body
   klementine new              put the conversation away and begin another
   klementine state            what she is doing, where she stands, what it has cost
+  klementine hide | show      into the tray, where she goes on with what she does, and back
   klementine quit             send her away until you start her again
 
 Her body:
@@ -79,6 +80,7 @@ def _act(arguments: list[str]) -> int:
         if not is_there():
             _start()
             if do != "talk":
+                send("show")  # she may have been hidden the last time
                 return 0
         send("talk" if do == "talk" else "call")
     elif do.startswith("/"):
@@ -101,7 +103,7 @@ def _act(arguments: list[str]) -> int:
         send("burst", kind=rest[0] if rest else "spark")
     elif do == "ask" and text:
         send("ask", text=text)
-    elif do in ("new", "quit"):
+    elif do in ("new", "hide", "show", "quit"):
         send(do)
     elif do in ("state", "plugins"):
         print(send(do))

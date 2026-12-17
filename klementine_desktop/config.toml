@@ -113,6 +113,8 @@ wander_every = [50, 140]
 wander_far = 260
 # Minutes without you after which she falls asleep. 0: never.
 sleep_after = 6
+# Minutes of sleep after which she disappears into the tray. The shortcut or "Show" there brings her back. 0: never.
+disappear_after = 0
 # true: no hops, no wobbling, nothing flies. Her shape and face still change. Also on when the desktop's
 # animations are off.
 calm = false

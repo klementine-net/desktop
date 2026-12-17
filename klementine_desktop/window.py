@@ -178,6 +178,7 @@ class Body(Gtk.Window):
         self._shape = None
         self._drawn = time.monotonic()
         self._breathing = 0
+        self._pointer, self._pointer_moved, self._asked = (0, 0), 0.0, 0.0
         self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK
                         | Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
         self.connect("draw", self._draw)
@@ -223,12 +224,35 @@ class Body(Gtk.Window):
             self._breathing = 0
             self.add_tick_callback(self._frame)
 
+    def go(self) -> None:
+        """Leaves the screen. Nothing moves until she comes back."""
+        self.wake_up()
+        self.hide()
+
+    def come(self) -> None:
+        self._drawn = time.monotonic()
+        self._at = self._shape = None  # a window that was away is placed anew
+        self.show()
+
     def _advance(self) -> None:
         now = time.monotonic()
         gone, self._drawn = now - self._drawn, now
+        self._see_the_pointer(now)
         self.motion.step(min(gone, 0.15))
         self._follow()
         self.queue_draw()
+
+    def _see_the_pointer(self, now: float) -> None:
+        """Over her own body it tells her itself. Elsewhere the screen is asked, and one that rests gets boring. GNOME on
+        Wayland says nothing while it is over a Wayland window: there it seems to rest."""
+        if now - self._asked < 1 / 15:
+            return
+        self._asked = now
+        at = tuple(self.get_display().get_default_seat().get_pointer().get_position()[1:])
+        if at != self._pointer:
+            self._pointer, self._pointer_moved = at, now
+        if now - self._pointer_moved < 2:
+            self.motion.notice(*at)
 
     def _follow(self) -> None:
         # GNOME keeps the window on the screen, so near an edge she moves within it instead.

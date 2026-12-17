@@ -12,7 +12,7 @@ PAUSE = 0.04
 
 
 class Hands:
-    """`press("ctrl", "space")`, `type("words")`, `click(x, y)`, `picture(file)`, and a window of somebody else's."""
+    """`press("ctrl", "space")`, `type("words")`, `point(x, y)`, `click(x, y)`, `picture(file)`, and a window of somebody else's."""
 
     def press(self, *names):
         for name in names:
@@ -27,11 +27,15 @@ class Hands:
             self.press("space" if letter == " " else letter)
 
 
+    def tray(self):
+        """The middle of her face in the tray, or nothing where there is none, or nobody says where."""
+
+
 class Linux(Hands):
     """Through GNOME's own door for remote control, so it works in a session without a screen."""
 
     SAVE = ("ctrl", "s")
-    NAMES = {"ctrl": "Control_L", "shift": "Shift_L", "alt": "Alt_L", "enter": "Return", "escape": "Escape", "tab": "Tab"}
+    NAMES = {"ctrl": "Control_L", "shift": "Shift_L", "alt": "Alt_L", "enter": "Return", "escape": "Escape", "tab": "Tab", "down": "Down"}
 
     def __init__(self):
         import gi
@@ -58,10 +62,13 @@ class Linux(Hands):
         name = "org.gnome.Shell"
         return self.bus.call_sync(name, "/org/gnome/Shell", name, "Eval", self.Variant("(s)", (script,)), None, 0, -1, None)[1]
 
-    def click(self, x, y):
+    def point(self, x, y):
         for step in ((-9000, -9000), (x, y)):
             self._ask(self.path, ".Session", "NotifyPointerMotionRelative", self.Variant("(dd)", step))
             time.sleep(0.2)
+
+    def click(self, x, y):
+        self.point(x, y)
         for down in (True, False):
             self._ask(self.path, ".Session", "NotifyPointerButton", self.Variant("(ib)", (0x110, down)))
             time.sleep(0.08)
@@ -78,6 +85,12 @@ class Linux(Hands):
         time.sleep(1)
         self.press("Super_L", "Up")
         time.sleep(1)
+
+    def tray(self):
+        found = self.gnome("""(() => { for (const [name, icon] of Object.entries(Main.panel.statusArea)) if (name.includes('appindicator')) {
+            const [x, y] = icon.get_transformed_position(); return `${x + icon.width / 2} ${y + icon.height / 2}`; } return ''; })()""")
+        place = found.strip('"').split()
+        return [float(number) for number in place] if len(place) == 2 else None
 
     def shell(self, command):
         return ["bash", "-lc", command]
@@ -115,10 +128,13 @@ class Mac(Hands):
         self.lib.CGEventSetFlags(event, self.held)
         self._post(event)
 
-    def click(self, x, y):
-        for kind in (5, 1, 2):  # there, down, up
+    def point(self, x, y, kinds=(5,)):
+        for kind in kinds:  # there, down, up
             self._post(self.lib.CGEventCreateMouseEvent(None, kind, self.Point(x, y), 0))
             time.sleep(0.1)
+
+    def click(self, x, y):
+        self.point(x, y, (5, 1, 2))
 
     def picture(self, file):
         subprocess.run(["screencapture", "-x", str(file)], check=True)
@@ -144,8 +160,11 @@ class Windows(Hands):
         code = self.CODES.get(name) or ord(name.upper())
         self.user.keybd_event(code, self.user.MapVirtualKeyW(code, 0), 0 if down else 2, None)
 
-    def click(self, x, y):
+    def point(self, x, y):
         self.user.SetCursorPos(round(x), round(y))
+
+    def click(self, x, y):
+        self.point(x, y)
         for what in (2, 4):
             time.sleep(0.1)
             self.user.mouse_event(what, 0, 0, 0, None)

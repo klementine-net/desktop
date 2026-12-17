@@ -32,6 +32,7 @@ from .motion import Motion  # noqa: E402
 from .plugins import Plugins, Work  # noqa: E402
 from .problem import Problem  # noqa: E402
 from .remote import Ears  # noqa: E402
+from .tray import tray  # noqa: E402
 from .window import Body, Bubble  # noqa: E402
 
 RELOAD = 75  # the exit code that asks the launcher to start her again
@@ -131,6 +132,10 @@ class App:
         self._action: Callable[[], None] = lambda: None
         self._hide_at = 0.0
         self._touched = time.monotonic()  # when you last had to do with her
+        self._slept_at = 0.0
+        self.hidden = False  # she is in the tray, and everything else goes on
+        self._hidden_for_good = False
+        self._only_to_say = False  # she came out by herself, and goes back when you have read it
         self._yawned = False  # she does it once, and then she sleeps
         self._wander_at = 0.0
         self._reload_wanted = False
@@ -151,8 +156,12 @@ class App:
         self.state = self._read_state()
         self._take_place()
         self._plan_wandering()
-        self.motion.appear()
-        body.show()
+        self.tray = tray(self.config["name"], self.motion.colours, self._tray_menu)
+        if self.state.get("hidden"):
+            self.hidden = True
+        else:
+            self.motion.appear()
+            body.show()
         install.hold_keys(lambda act: on_main(self.call, act == "talk"))
         self._no_keys = ""  # why a shortcut is missing
         try:
@@ -179,6 +188,7 @@ class App:
         self.code = code
         install.let_go_of_shortcuts()
         self._write_state(x=self.motion.x, y=self.motion.y)
+        self.tray.close()
         self.ears.close()
         if self.recorder:
             self.recorder.cancel()
@@ -258,10 +268,15 @@ class App:
             self._touched, self._yawned = now, False
             return True
         self._say_next_note()
-        if self.motion.mood == "resting":
+        if self.hidden:
+            return True
+        if self.motion.mood == "asleep" and 0 < behaviour["disappear_after"] * 60 < now - self._slept_at:
+            self.hide(for_good=False)
+        elif self.motion.mood == "resting":
             tired = now - self._touched - behaviour["sleep_after"] * 60 if behaviour["sleep_after"] else -1
             if tired > YAWNS:
                 self.motion.set_mood("asleep")
+                self._slept_at = now
                 self.plugins.emit("slept")
             elif tired > 0:
                 if not self._yawned:
@@ -382,6 +397,12 @@ class App:
         return f"Type, or {install.readable(keys)} to talk" if keys else "What can I do?"
 
     def _open(self, with_keyboard: bool) -> None:
+        """With the keyboard: you want something from her. Without it, she has something to say."""
+        if self.hidden:
+            self.show()
+            self._only_to_say = not with_keyboard
+        elif with_keyboard:
+            self._only_to_say = False
         self.body.wake_up()
         self.bubble.stand_by(self.motion, self._area())
         self.bubble.open(with_keyboard)
@@ -394,6 +415,32 @@ class App:
         if self.bubble.is_active():
             system.give_keyboard_back()
         self.bubble.hide()
+        if self._only_to_say:
+            self.hide(self._hidden_for_good)
+
+    def hide(self, for_good: bool = True) -> None:
+        """Into the tray. She goes on with what she does there, and comes out when she has something to say.
+        `for_good`: you wanted it, so she is there after the next start too."""
+        self._only_to_say = False
+        if self.bubble.get_visible():
+            self.escape()
+        if not self.hidden:
+            self.hidden = True
+            self.body.go()
+            self._write_state(hidden=for_good)
+            self.tray.changed()
+
+    def show(self) -> None:
+        if self.hidden:
+            self.hidden, self._hidden_for_good = False, bool(self.state.get("hidden"))
+            self.wake()
+            self.motion.appear()
+            self.body.come()
+            self._write_state(hidden=False)
+            self.tray.changed()
+
+    def _tray_menu(self) -> list[tuple[str, Callable[[], None]]]:
+        return [("Show", self.show) if self.hidden else ("Hide", self.hide), ("Settings", self.open_settings), ("Quit", self.quit)]
 
     def escape(self) -> None:
         """Escape closes the bubble; what you wrote is still there next time. A microphone never stays on
@@ -434,7 +481,7 @@ class App:
         entries.append(("Settings", self.open_settings))
         if free and not install.is_installed():
             entries.append(("Move in", self.move_in))
-        entries.append(("Quit", self.quit))
+        entries += [("Hide", self.hide), ("Quit", self.quit)]
 
         def chosen(function: Callable[[], None]) -> Callable[[], None]:
             return lambda: (self.close_bubble(), function()) and None
@@ -443,11 +490,12 @@ class App:
         self._open(with_keyboard=True)
 
     def _way_back(self) -> str:
-        """What brings her back after Quit. Only GNOME keeps the shortcut without her."""
-        if not install.is_installed():
-            return f"{system.start_file()} in my folder brings me back."
-        keys = install.shortcuts().get("call") if system.NAME == "linux" else None
-        return f"{install.readable(keys) if keys else self.config['name'] + ' among your apps'} brings me back."
+        """What brings her back, from the tray and after Quit."""
+        keys = install.readable(install.shortcuts().get("call", ""))
+        if keys and install.keys_outlive_her():
+            return f"{keys} brings me back."
+        start = f"{self.config['name']} among your apps" if install.is_installed() else f"{system.start_file()} in my folder"
+        return f"After Hide, {keys or (self.tray.there and 'my face in the tray') or start} brings me back. After Quit, {start}."
 
     # ---- a request -----------------------------------------------------------------------------
 
@@ -872,6 +920,7 @@ class App:
             return
         look = config["look"]
         self.motion.colours = {"body": look["body"], "ink": look["ink"]}
+        self.tray.recolour(config["name"], self.motion.colours)
         if look["size"] != self.motion.size:
             self.motion.size = look["size"]
             self.body.resize_to_her()
@@ -933,6 +982,8 @@ class App:
             "shortcuts": self._shortcuts_from_outside,
             "new": self.new_conversation,
             "reload": self._reload_from_outside,
+            "hide": self.hide,
+            "show": self.show,
             "quit": lambda: GLib.timeout_add(100, lambda: self.quit() or False) and "",
         }
         if do not in acts:
@@ -1000,9 +1051,10 @@ class App:
         area, bubble = self._area(), self.bubble
         signs = [", ".join(map(str, bubble.sign_at(sign))) for sign in (bubble.corner.more, bubble.corner.close)] if bubble.get_visible() else []
         return "\n".join([
-            f"doing: {self.doing}", f"mood: {self.motion.mood}",
+            f"doing: {self.doing}", f"mood: {self.motion.mood}", "looking: {:.1f}, {:.1f}".format(*self.motion.looking_at),
             f"standing at: {self.motion.x:.0f}, {self.motion.y:.0f} on a screen from {area.x}, {area.y} of {area.width} by {area.height}",
             f"bubble: {bubble.view}, its menu at {signs[0]}, its cross at {signs[1]}" if signs else "bubble: closed",
+            f"hidden: {'yes' if self.hidden else 'no'}, {'with' if self.tray.there else 'without'} a face in the tray",
             f"conversation: {self.harness.context} tokens, {cost}",
             f"model: {self.config['model']['name']}", f"settings: {config_path()}",
             f"installed: {'yes' if install.is_installed() else 'no'}", *self.config.notes])

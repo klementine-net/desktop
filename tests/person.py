@@ -206,6 +206,20 @@ class Visit:
         time.sleep(1)
         self.wrote("three")
 
+    def looks(self):
+        """She looks at the pointer when it comes near, over other windows too"""
+        x, y = where()
+        self.hands.point(x - 600, y - 400)
+        time.sleep(1.5)
+        self.hands.point(x - 200, y - 40)
+        time.sleep(0.4)
+        self.hands.picture(PICTURES / "looks.png")
+        looking = next(line for line in state().splitlines() if line.startswith("looking"))
+        if sys.platform == "linux":
+            return f"GNOME on Wayland does not say where the pointer is over a Wayland window ({looking})"
+        if looking != "looking: -1.0, 0.0":
+            raise Broken(looking)
+
     def stops(self):
         """Stop ends a command and everything it started"""
         late = HOME / "late.txt"
@@ -269,6 +283,41 @@ class Visit:
         self.hands.picture(PICTURES / "again.png")
         self.hands.press("escape")
 
+    def hides(self):
+        """Hide in her menu takes her off the screen, and the shortcut or Show in the tray brings her back"""
+        def hide():
+            self.hands.press("ctrl", "space")
+            time.sleep(1.2)
+            self.hands.click(*sign("menu"))
+            until(lambda: "bubble: menu" in state(), 5, lambda: f"There is no menu. {state()}")
+            for _ in range(2):  # past a new conversation and the settings
+                self.hands.press("tab")
+            self.hands.press("enter")
+            until(lambda: "hidden: yes" in state(), 5, lambda: f"She did not hide. {state()}")
+            time.sleep(0.8)
+        x, y = where()
+        hide()
+        self.hands.picture(PICTURES / "hidden.png")
+        self.hands.click(x, y - 30)  # where she stood is only the editor now
+        time.sleep(0.5)
+        self.wrote("gone")
+        self.ask("are you back", "I am back.")
+        until(resting, 10, "She did not come to an end")
+        if "hidden: no" not in state():
+            raise Broken(f"The shortcut did not bring her back. {state()}")
+        self.hands.press("escape")
+        time.sleep(0.8)
+        print("a face in the tray:", "with a face" in state(), "at", self.hands.tray())
+        if self.hands.tray():
+            hide()
+            self.hands.click(*self.hands.tray())
+            time.sleep(1)
+            self.hands.picture(PICTURES / "tray.png")
+            self.hands.press("down")
+            self.hands.press("enter")
+            until(lambda: "hidden: no" in state(), 5, lambda: f"Show in the tray did not bring her back. {state()}")
+            time.sleep(1)
+
     def goes_when_told(self):
         """Her menu is on the bubble also while she works, and Quit in it ends her and what she was doing"""
         late = HOME / "late.txt"
@@ -278,7 +327,8 @@ class Visit:
         self.hands.click(*sign("menu"))
         until(lambda: "bubble: menu" in state(), 5, lambda: f"There is no menu. {state()}")
         self.hands.picture(PICTURES / "menu.png")
-        self.hands.press("tab")  # past the settings
+        for _ in range(2):  # past the settings and Hide
+            self.hands.press("tab")
         self.hands.press("enter")
         until(lambda: "not_running" in her("state").stderr, 15, "She did not leave")
         time.sleep(9)
@@ -320,8 +370,8 @@ class Visit:
         self.leave()
 
 
-PROMISES = ("starts", "comes_quietly", "moves_in", "hears_the_shortcut", "asks_first", "does_it", "gives_back", "closes", "lets_clicks_through", "stops",
-            "listens", "obeys_a_terminal", "comes_with_the_desktop", "goes_when_told", "is_an_app", "moves_out")
+PROMISES = ("starts", "comes_quietly", "moves_in", "hears_the_shortcut", "asks_first", "does_it", "gives_back", "closes", "lets_clicks_through", "looks", "stops",
+            "listens", "obeys_a_terminal", "comes_with_the_desktop", "hides", "goes_when_told", "is_an_app", "moves_out")
 
 
 def main():
@@ -333,8 +383,8 @@ def main():
     for number, name in enumerate(sys.argv[1:] or PROMISES, 1):
         promise = getattr(visit, name)
         try:
-            promise()
-            result, words = "ok", ""
+            why_not = promise()
+            result, words = ("not here", f": {why_not}") if why_not else ("ok", "")
         except Broken as exc:
             result, words = "failed", f": {exc}"
         except Exception:

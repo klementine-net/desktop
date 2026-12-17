@@ -19,6 +19,7 @@ from .moves import BODY, LAST, MOVES, Move, Pose
 from .worn import Worn
 
 STEP = 1 / 120
+SEES = 4  # how far away she sees the pointer, in her own widths
 HOP_FAR = 210  # pixels; a longer way is several hops
 GRAVITY = 15.5  # how fast she falls, in her own widths per second, per second: a big one falls as a small one does
 GATHER = 0.16  # seconds she sinks down before a hop
@@ -158,10 +159,10 @@ class Motion:
                     or abs(self.squash.velocity) > 0.02 or abs(self.lean.velocity) > 1 or abs(self.turn.velocity) > 1
                     or abs(self.tip.velocity) > 1
                     or abs(self.morph.velocity) > 0.01 or abs(self.size_spring.velocity) > 0.01
-                    or any(abs(goal - now) > 0.01 for goal, now in zip(self._looking_at, self._gaze)))
+                    or any(abs(goal - now) > 0.01 for goal, now in zip(self.looking_at, self._gaze)))
 
     @property
-    def _looking_at(self) -> tuple[float, float]:
+    def looking_at(self) -> tuple[float, float]:
         return self._gaze_goal if self.time < self._gaze_until else (0.0, 0.0)
 
     def set_mood(self, mood: str) -> None:
@@ -201,6 +202,13 @@ class Motion:
     def look(self, x: float, y: float, seconds: float = 0.4) -> None:
         """Looks that way (-1..1) for a while."""
         self._gaze_goal, self._gaze_until = (clamp(x, -1, 1), clamp(y, -1, 1)), self.time + seconds
+
+    def notice(self, x: float, y: float) -> None:
+        """The pointer is here on the screen. Near her, she follows it with her eyes."""
+        dx, dy = x - self.x, y - (self.y - self.size / 2)
+        far = math.hypot(dx, dy)
+        if self.size / 2 < far < self.size * SEES and self.mood != "asleep":
+            self.look(dx / far, dy / far, 0.6)
 
     def talk(self, seconds: float = 0.18) -> None:
         """Her mouth moves for this long; call it for every piece of speech."""
@@ -514,7 +522,7 @@ class Motion:
             again = self.random.random() < 0.2
             self._next_blink = self.time + (0.06 if again else self.random.uniform(2.6, 6))
 
-        goal_x, goal_y = self._looking_at
+        goal_x, goal_y = self.looking_at
         self._gaze[0] += (goal_x - self._gaze[0]) * clamp(dt / 0.05, 0, 1)
         self._gaze[1] += (goal_y - self._gaze[1]) * clamp(dt / 0.05, 0, 1)
 

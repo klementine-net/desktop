@@ -112,6 +112,14 @@ class Moving(unittest.TestCase):
             out.append((her.y - her.lift, her.squash.value))
         return out
 
+    def test_looks_at_a_pointer_that_comes_near_and_not_in_her_sleep(self):
+        for mood, place, looking in (("resting", (200, 500 - 50), (-1, 0)), ("resting", (500, 200), (0, -1)), ("resting", (50, 450), (0, 0)),
+                                     ("asleep", (200, 450), (0, 0))):
+            her = self.her()
+            her.set_mood(mood)
+            her.notice(*place)
+            self.assertEqual(tuple(round(way) for way in her.looking_at), looking, (mood, place))
+
     def test_gives_way_softly_and_more_the_deeper_she_falls(self):
         flattest = []
         for height in (10, 40, 70):

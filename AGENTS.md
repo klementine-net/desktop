@@ -19,6 +19,7 @@ a computer, go to INSTALL.md. If you are her, working on your own source: this i
 | `web.py` | Reading a page for a plugin: once, under her own name. |
 | `voice.py`, `remote.py`, `install.py` | The microphone, the door for `klementine ...`, moving in and out. |
 | `system.py` | Everything that differs between Linux, macOS and Windows. |
+| `tray.py` | Her face in the tray and its menu, where she is while she is hidden. |
 | `keys.py` | Her shortcuts on macOS and Windows, where she holds them herself while she runs. |
 | `check.py` | What has to work before `klementine reload` restarts her. |
 | `doctor.py`, `INSTALL.md` | What she needs from a computer, and how she comes to another one. |
@@ -30,7 +31,7 @@ a computer, go to INSTALL.md. If you are her, working on your own source: this i
 
 - **Standard library and GTK 3**, on Ubuntu with `/usr/bin/python3`. No PyPI: she has to be able to
   change herself without installing anything.
-- **Ask `system.NAME` only in `system.py` and `keys.py`**, and for the places in `install.py` and `config.py`.
+- **Ask `system.NAME` only in `system.py`, `keys.py` and `tray.py`**, and for the places in `install.py` and `config.py`.
 - **She is the same on all three systems.** What README.md promises holds on each, and `tests/person.py` is where that is
   shown: a new promise gets its step there.
 - **She is flat.** One shape in one colour and a face in another. No shadow, no gradient, no outline.

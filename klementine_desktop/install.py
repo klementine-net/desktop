@@ -227,6 +227,11 @@ def let_go_of_shortcuts() -> None:
         _keys.hold({})
 
 
+def keys_outlive_her() -> bool:
+    """Whether the shortcut also starts her. GNOME keeps it, elsewhere it goes with her."""
+    return _keys is None and bool(shortcuts().get("call"))
+
+
 def _tell_her() -> str:
     """From a terminal: she holds the keys, so she has to do it. Returns "" when she is not there."""
     from .remote import is_there, send

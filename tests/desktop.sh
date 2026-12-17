@@ -17,6 +17,7 @@ gsettings set org.gnome.desktop.background picture-options none
 gsettings set org.gnome.desktop.background primary-color "#f7f2ec"
 gsettings set org.gnome.desktop.notifications show-banners false
 gsettings set org.gnome.desktop.interface enable-hot-corners false
+gsettings set org.gnome.shell enabled-extensions "['"'"'ubuntu-appindicators@ubuntu.com'"'"']" # the tray, as Ubuntu has it
 gnome-shell --headless --unsafe-mode --wayland --virtual-monitor 1600x1000 > "$XDG_RUNTIME_DIR/shell.log" 2>&1 & shell=$!
 # Until its first picture is complete, GNOME hides all windows behind a pane that takes every click.
 for i in $(seq 120); do sleep 0.5; [[ $(ask "Main.layoutManager._startingUp ? 0 : 88") == *88* ]] && break; done
