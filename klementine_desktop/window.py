@@ -145,6 +145,7 @@ def _transparent(window: Gtk.Window) -> None:
     window.set_skip_pager_hint(True)
     window.set_keep_above(True)
     window.stick()
+    window.connect("map", lambda _: system.stay_in_front())
     visual = window.get_screen().get_rgba_visual()
     if visual:
         window.set_visual(visual)
@@ -612,7 +613,7 @@ class Bubble(Gtk.Window):
 
     def _clicked_to_write(self) -> bool:
         """She came up by herself and left the keyboard where it was. A click into the field asks for it."""
-        if not self.is_active():
+        if not system.has_keyboard(self):
             self.open(with_keyboard=True)
         return False
 

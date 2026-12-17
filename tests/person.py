@@ -130,7 +130,7 @@ class Visit:
         self.wrote("one")
 
     def moves_in(self):
-        """A click on "Move in" lets her stay"""
+        """A click on "Move in" lets her stay, and the keyboard is still in the editor"""
         x, y = where()
         self.hands.click(x, y - 140)
         until(lambda: "installed: yes" in state(), 20, lambda: f"She did not move in. {state()}")
@@ -138,6 +138,7 @@ class Visit:
         if missing:
             raise Broken(f"There is no {', '.join(missing)}")
         time.sleep(1.5)
+        self.wrote("still")
 
     def hears_the_shortcut(self):
         """Ctrl+Space calls her from anywhere, and what is typed reaches her"""
@@ -303,6 +304,8 @@ def main():
         except Exception as exc:
             print(f"no picture: {exc}")
         print(f"{result:<8}{name:<24}{promise.__doc__}{words}", flush=True)
+        if name == "starts" and broken:
+            break  # nobody is there to keep the others
     log = DATA / "log.txt"
     if broken and log.exists():
         print("---- her log ----", log.read_text("utf-8", "replace")[-4000:], sep="\n")

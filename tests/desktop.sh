@@ -18,8 +18,9 @@ gsettings set org.gnome.desktop.background primary-color "#f7f2ec"
 gsettings set org.gnome.desktop.notifications show-banners false
 gsettings set org.gnome.desktop.interface enable-hot-corners false
 gnome-shell --headless --unsafe-mode --wayland --virtual-monitor 1600x1000 > "$XDG_RUNTIME_DIR/shell.log" 2>&1 & shell=$!
-for i in $(seq 80); do sleep 0.5; [[ $(ask 1) == *true* ]] && break; done
-[[ $(ask 1) == *true* ]] || { echo "GNOME did not start:"; tail -30 "$XDG_RUNTIME_DIR/shell.log"; kill $shell $bus; exit 1; }
+# Until its first picture is complete, GNOME hides all windows behind a pane that takes every click.
+for i in $(seq 120); do sleep 0.5; [[ $(ask "Main.layoutManager._startingUp ? 0 : 88") == *88* ]] && break; done
+[[ $i != 120 ]] || { echo "GNOME did not start:"; tail -30 "$XDG_RUNTIME_DIR/shell.log"; kill $shell $bus; exit 1; }
 ask "Main.wm._startX11Services = async t => t.return_boolean(true); Main.overview.hide()" > /dev/null
 export WAYLAND_DISPLAY=wayland-0 DISPLAY=$(grep -oE "X11 display :[0-9]+" "$XDG_RUNTIME_DIR/shell.log" | grep -oE ":[0-9]+" | head -1)
 export XAUTHORITY=$(ls "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.* | head -1)

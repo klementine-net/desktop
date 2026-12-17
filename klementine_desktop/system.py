@@ -67,6 +67,51 @@ def settle_in() -> None:
     """Once, before her first window: on a Mac she is no app with a menu and a place in the Dock."""
     if NAME == "mac":
         _ask_cocoa(_ask_cocoa(_cocoa_class("NSApplication"), "sharedApplication"), "setActivationPolicy:", 1, kind=ctypes.c_long)
+        _hear_every_click()
+
+
+def stay_in_front() -> None:
+    """After a window of hers came up. On a Mac GTK knows neither "on every desktop" nor a level that other windows respect."""
+    if NAME != "mac":
+        return
+    windows = _ask_cocoa(_ask_cocoa(_cocoa_class("NSApplication"), "sharedApplication"), "windows")
+    for number in range(_ask_cocoa(windows, "count", gives=ctypes.c_ulong)):
+        window = _ask_cocoa(windows, "objectAtIndex:", number, kind=ctypes.c_ulong)
+        if _ask_cocoa(window, "level", gives=ctypes.c_long) < 3:  # a tooltip is higher already
+            _ask_cocoa(window, "setLevel:", 3, kind=ctypes.c_long)  # NSFloatingWindowLevel
+            _ask_cocoa(window, "setCollectionBehavior:", 1 | 1 << 8, kind=ctypes.c_ulong)  # on every Space, and beside a full screen
+        # A click on a button of hers leaves the keyboard where it is. macOS has this for panels only, and GTK makes none.
+        quietly = "_setPreventsActivation:"
+        if _ask_cocoa(window, "respondsToSelector:", _cocoa().sel_registerName(quietly.encode()), gives=ctypes.c_bool):
+            _ask_cocoa(window, quietly, True, kind=ctypes.c_bool)
+
+
+_is_awake: Any = None  # asks macOS whether her app is the one in front
+_tell_the_truth = False
+
+
+def _hear_every_click() -> None:
+    """While somebody else has the keyboard her app is asleep, and GTK would spend the first click on waking it: you would
+    have to press every button of hers twice. So GTK is told that she is awake whenever a mouse button goes down."""
+    global _is_awake
+    cocoa, kind = _cocoa(), ctypes.CFUNCTYPE(ctypes.c_bool, ADDRESS, ADDRESS)
+    cocoa.class_replaceMethod.restype = ADDRESS
+    cocoa.class_replaceMethod.argtypes = [ADDRESS, ADDRESS, kind, ctypes.c_char_p]
+
+    def is_active(app: int, question: int) -> bool:
+        if was(app, question):
+            return True
+        event = None if _tell_the_truth else _ask_cocoa(app, "currentEvent")
+        return bool(event) and _ask_cocoa(event, "type", gives=ctypes.c_ulong) in (1, 3, 25)  # left, right, another button
+    question = cocoa.sel_registerName(b"isActive")
+    answer = kind(is_active)
+    was = kind(cocoa.class_replaceMethod(_cocoa_class("NSApplication"), question, answer, b"B@:"))
+    _is_awake = lambda: was(_ask_cocoa(_cocoa_class("NSApplication"), "sharedApplication"), question)
+    _is_awake.keep = answer  # for as long as macOS may call it
+
+
+def has_keyboard(window: Gtk.Window) -> bool:
+    return window.is_active() and (NAME != "mac" or _is_awake())
 
 
 _before = 0  # who had the keyboard before her: a window on Windows, a process on a Mac
@@ -74,7 +119,7 @@ _before = 0  # who had the keyboard before her: a window on Windows, a process o
 
 def take_keyboard(window: Gtk.Window) -> None:
     """Gives the keyboard to this window, because the person asked for it."""
-    global _before
+    global _before, _tell_the_truth
     _before = _who_has_the_keyboard() or _before
     if NAME == "linux":
         import gi
@@ -87,8 +132,10 @@ def take_keyboard(window: Gtk.Window) -> None:
         from gi.repository import Gdk
         if NAME == "mac":
             # There the keyboard belongs to an app, then to one of its windows, and GTK only sees to the window.
+            _tell_the_truth = True  # or it would think it has nothing to do
             _ask_cocoa(_ask_cocoa(_cocoa_class("NSApplication"), "sharedApplication"),
                        "activateIgnoringOtherApps:", True, kind=ctypes.c_bool)
+            _tell_the_truth = False
         window.present()
         window.get_window().raise_()  # on Windows this is what asks for the foreground
         window.get_window().focus(Gdk.CURRENT_TIME)
