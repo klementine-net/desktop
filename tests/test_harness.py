@@ -60,13 +60,13 @@ class Turns(OwnFolders):
 
     def test_the_person_gets_her_words_for_a_command(self):
         """The bubble shows them in place of the command, and the command itself where there are none."""
-        her = self.harness([("bash", "ls", {"why": "Look at your folders."}), ("bash", "pwd", {"why": None})], "Done.")
+        her = self.harness([("bash", "ls", {"why": "Look at your folders."}), ("bash", "pwd", {"why": None})], "Done.", ask=True)
         said = []
         someone = Someone()
         someone.approve = lambda command, why: said.append((command, why)) or "yes"
         her.turn("look", someone)
         self.assertEqual(said, [("ls", "Look at your folders."), ("pwd", "")])
-        self.assertIn("why", self.server.requests[0]["tools"][0]["input_schema"]["required"])
+        self.assertIn('"required": ["command", "why"]', json.dumps(self.server.requests[0]["tools"]))
 
     def test_several_commands_in_one_answer(self):
         her = self.harness([("bash", "echo a"), ("bash", "echo b")], "Both.")

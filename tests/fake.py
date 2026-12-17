@@ -98,7 +98,7 @@ def openai(blocks, number):
                 yield {"choices": [{"index": 0, "delta": {"content": part}}]}
         else:
             stop = "tool_calls"
-            data = json.dumps({"command": block[1], "why": "Doing it"})
+            data = json.dumps({"command": block[1], "why": "Doing it", **(block[2] if len(block) > 2 else {})})
             yield {"choices": [{"index": 0, "delta": {"tool_calls": [
                 {"index": index, "id": f"call{number}_{index}", "function": {"name": "bash", "arguments": data[:5]}}]}}]}
             yield {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": index, "function": {"arguments": data[5:]}}]}}]}
