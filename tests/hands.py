@@ -62,10 +62,6 @@ class Linux(Hands):
         for step in ((-9000, -9000), (x, y)):
             self._ask(self.path, ".Session", "NotifyPointerMotionRelative", self.Variant("(dd)", step))
             time.sleep(0.2)
-        print("under the pointer:", self.gnome("""(() => { const [x, y] = global.get_pointer(); const a = global.stage.get_actor_at_pos(1, x, y);
-            let w = a; while (w && !w.meta_window) w = w.get_parent(); const all = global.get_window_actors().map(m => [m.meta_window.get_title(),
-            m.meta_window.is_client_decorated(), m.x, m.y, m.width, m.height, m.visible].join(" "));
-            return [x, y, String(a), w ? w.meta_window.get_title() : "none", ...all].join(" | "); })()"""), flush=True)
         for down in (True, False):
             self._ask(self.path, ".Session", "NotifyPointerButton", self.Variant("(ib)", (0x110, down)))
             time.sleep(0.08)

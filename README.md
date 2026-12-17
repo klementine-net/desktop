@@ -4,7 +4,8 @@
 
 Klementine is a small orange shape with a face that hops around on your screen. Call her, type or say what you want, and
 she does it, because she has a terminal. What she can't do yet, she writes herself: a reminder, a dance, a hat.
-She is at home on Ubuntu and prepared for macOS and Windows.
+
+Free and open source. Runs on Ubuntu, Windows and macOS.
 She has no account and shares nothing with the Klementine app on a phone.
 
 ![Somebody asks what they spent on train tickets this year, and for one PDF of them. She says what she wants to do, waits for a yes, and answers: 455.90 euros for six tickets. One was there twice, one was cancelled and refunded. Asked to open it, she does.](docs/tickets.gif)
@@ -13,16 +14,16 @@ She has no account and shares nothing with the Klementine app on a phone.
 another refunded. Only the waiting is shortened.* [Three more](docs/examples.md#what-she-did-when-asked)
 
 > [!WARNING]
-> Early development. So far she has lived on a test desktop (GNOME 46): with scripted answers, a generated voice, and
-> [a few real jobs](docs/examples.md#what-she-did-when-asked), for which a Claude model answered her through files
-> instead of over the network. Not yet tried: everyday use, a key of your own, a real microphone. On macOS and Windows
-> she has only started on GitHub's test computers ([what that means](#on-a-mac-on-windows-or-anywhere-else)). She runs commands
-> on your computer with your rights. By default she tells you what each one does, and waits.
+> Early development. On Windows and macOS she has only run on test computers, and nobody has used her with a key of
+> their own yet: the runs you see here were decided by a Claude model that answered her through files instead of over the
+> network. A real microphone and everyday use are untried too. She runs commands on your computer with your rights. By
+> default she tells you what each one does, and waits.
 
 ## Start
 
-Ubuntu 24.04 with GNOME has everything she needs; there is nothing to build and nothing to download
-besides her folder. Put it where it can stay, because she lives in it:
+She lives in her folder, so put it where it can stay.
+
+**Ubuntu** 24.04 and **macOS** (with [Homebrew](https://brew.sh)):
 
 ```bash
 git clone https://github.com/klementine-net/desktop.git klementine-desktop
@@ -30,7 +31,11 @@ cd klementine-desktop
 ./klementine
 ```
 
-If a smaller system misses something: `sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 alsa-utils`.
+**Windows**: [download her folder](https://github.com/klementine-net/desktop/archive/refs/heads/main.zip), unpack it, and
+double-click `klementine.cmd` in it.
+
+Ubuntu has everything she needs. On a Mac and on Windows she first asks whether she may get it: Python, the window
+toolkit GTK and SoX for the microphone, from Homebrew or from [MSYS2](https://www.msys2.org). That takes a few minutes, once.
 
 She pops up and asks whether she may move in. If you let her, she starts with your desktop, appears
 among your apps, and `Ctrl+Space` calls her from anywhere. `klementine uninstall` takes all of that back.
@@ -59,9 +64,9 @@ For her newest version, `git pull` in her folder and `klementine reload`.
 - **From a terminal**: `klementine say "Dinner!"`, `klementine move dance`, `klementine -p "which
   process uses port 3000"`. `klementine --help` has the rest.
 
-Both are free in GNOME, but not everywhere: VS Code and JetBrains use them, Emacs the first, and they stop
-seeing them once they are hers. Any other keys go into `[shortcut]`, for example `call = "<Super>k"`.
-She tells you if your desktop uses them already.
+VS Code and JetBrains use both, Emacs the first, and they stop seeing them once they are hers. Any other keys go into
+`[shortcut]`, for example `call = "<Super>k"`. She tells you if your desktop uses them already. A Mac with two keyboard
+layouts switches between them with `Ctrl+Space`: there she takes `Option+Space`.
 
 ## Commands are yours to add
 
@@ -108,17 +113,15 @@ api_base = "http://localhost:11434/v1"
 (`engine = "command"`, for example whisper.cpp). Anthropic has no service for it, so with Claude alone
 you need a second key to talk to her.
 
-## On a Mac, on Windows, or anywhere else
+## If something is wrong, or your system is another one
 
-The whole of her is in this folder, with a page for the agent you already use. Open the folder with it
-and say:
+`klementine doctor` tries out on your computer what she needs from it, and says what is missing. The agent you already use
+can do the rest. Open her folder with it and say:
 
 > Read INSTALL.md and bring Klementine to this computer.
 
-[INSTALL.md](INSTALL.md) tells it what she needs, what has to be true at the end, what it has to ask
-you first, and where to put something right. `klementine doctor` tries out on your computer what she
-needs from it. On macOS and Windows only GitHub's test computers have done that so far, and nobody has seen
-her there: you would be the first, and something will probably need a correction.
+[INSTALL.md](INSTALL.md) tells it what she needs, also on another Linux, what has to be true at the end, what it has to ask
+you first, and where to put something right.
 
 ## How she works
 
@@ -179,17 +182,18 @@ What comes next, roughly in this order:
    she can look up a train on [bahn.de](https://www.bahn.de): pick the day, compare the connections, show you the
    best one. She stops before anything is bought or sent: that part is yours.
 4. **A safe mode.** Folders she stays in, things she never does, and commands that run closed off from the rest.
-5. **Mac and Windows.** She starts there; now it needs people who try her.
+5. **A simpler way in.** One file to download and open on Windows and macOS, with everything she needs inside.
 
 Missing something? [Say so](https://github.com/klementine-net/desktop/issues).
 
 ## Contributing
 
 The most useful thing right now is to try her and [say what broke](https://github.com/klementine-net/desktop/issues), above
-all on a Mac or on Windows, where nobody has. Found a way to make her do what she should not? See [SECURITY.md](SECURITY.md).
+all on a Mac or on Windows, where only test computers have run her. Found a way to make her do what she should not? See [SECURITY.md](SECURITY.md).
 
-`/usr/bin/python3 -m unittest` runs the tests; they need no key and open no window. [AGENTS.md](AGENTS.md)
-says how the code is organised. The idea of a character on the desktop you can talk to is an old one;
+`/usr/bin/python3 -m unittest` runs the tests; they need no key and open no window. For every change GitHub also uses her
+like a person does, on all three systems, with real keys and [pictures of it](https://github.com/klementine-net/desktop/actions/workflows/check.yml).
+[AGENTS.md](AGENTS.md) says how the code is organised. The idea of a character on the desktop you can talk to is an old one;
 [Felix Rieseberg's Clippy](https://github.com/felixrieseberg/clippy) is a lovely homage to it and where this began.
 
 This project is built openly with AI: Claude writes most of the code, a person decides and reviews.

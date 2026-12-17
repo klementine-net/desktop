@@ -5,29 +5,21 @@ computer. If you are a person: open this folder with your agent and say
 
 > Read INSTALL.md and bring Klementine to this computer.
 
-On Ubuntu 24.04 you need no agent: `./klementine`, and she asks the rest herself.
+On Ubuntu, macOS and Windows you need no agent: [README.md](README.md#start) has the way in, and she asks the rest herself.
+This page is for when that went wrong, and for every other system.
 
 ## How far she is
 
-| | Linux with GNOME | macOS | Windows |
-| --- | --- | --- | --- |
-| Her body, the moves, the bubble | tested | doctor only | doctor only |
-| Commands, Stop | tested | doctor only | doctor only |
-| Plugins, her own source | tested | never run | never run |
-| `klementine ...` from a terminal | tested | doctor only | doctor only |
-| Listening | tested with a generated voice | never run | never run |
-| Starts with the desktop | tested | never run | never run |
-| Sets her own shortcut | tested | not there: by hand, see below | not there: by hand, see below |
-| An entry among the apps | tested | not there | not there |
+For every new version GitHub's computers use her the way a person does on a first day
+([`tests/person.py`](tests/person.py)), on Ubuntu 24.04 with GNOME, on macOS and on Windows, each beginning without
+anything she needs: they start her as the README says, click, call her with the shortcut, type, allow a command, stop one,
+let her listen, change her, restart her with the desktop, and send her away again. The newest
+[check](https://github.com/klementine-net/desktop/actions/workflows/check.yml) says how that went and has a picture of
+every step.
 
-"Doctor only" means: GitHub's computers run `klementine doctor` there for every new version, and nobody has
-seen her. What it found last is in the step of that name in the newest
-[check](https://github.com/klementine-net/desktop/actions/workflows/check.yml).
-
-"Never run" means: the code is there, written from GTK's source and the manuals of the two systems. It
-was rehearsed on Linux, with stand-ins for what belongs to macOS and Windows, so it has no slips of the
-pen; but nobody has started it on a real one. **You may be the first.** Expect to put something right,
-and say what you found.
+What no test computer can tell is how she does on yours: with a real microphone (theirs hear a recording), with two
+screens, with the programs you have, and for longer than a few minutes. On macOS and Windows nobody has used her yet.
+Other systems are untried. **You may be the first.** Say what you found.
 
 ## What has to be true at the end
 
@@ -38,7 +30,7 @@ This is what she is, on any system. The doctor's codes are in brackets.
 2. She stays in front of other windows, and stands and hops where she wants to. [`place`, `frames`]
 3. She never takes the keyboard by herself. When the person calls her, they can type at once; Escape
    gives the keyboard back to where they were. [`modest`, `keyboard`, `seen`]
-4. If the person wants one, a shortcut of their choice calls her from anywhere.
+4. A shortcut calls her from anywhere: `Ctrl+Space`, or the one the person would rather have.
 5. Her commands run in bash with the person's rights. She says what each one does first, and can show it.
    Stop ends it and everything it started. [`shell`, `stop`]
 6. `klementine ...` in a terminal reaches her, and nobody else on the computer can. [`door`]
@@ -52,8 +44,7 @@ This is what she is, on any system. The doctor's codes are in brackets.
 Ask before each of these, one by one, and do without if the answer is no:
 
 - installing packages,
-- letting her start with the desktop (`klementine install`),
-- giving her a shortcut, and which,
+- letting her move in (`klementine install`): she starts with the desktop then, has her two shortcuts and stands among the apps,
 - opening the microphone (`klementine doctor ears`).
 
 And leave these to them entirely: **the API key** (they put it into the settings file themselves; do
@@ -79,17 +70,14 @@ needs XWayland, which most have.
 brew install gtk+3 pygobject3 python@3.14 sox
 ```
 
-Then find the Python that got the bindings. Apple's own is too old:
+`./klementine` runs that itself after a yes, and goes on in the Python of Homebrew's that got the bindings; Apple's own is too
+old. If it finds none, Homebrew builds the bindings for another version by now: `brew info pygobject3` names the
+Pythons it was built with. Install one of those and start her again.
 
-```bash
-for p in "$(brew --prefix)"/bin/python3.*; do "$p" -c "import gi, tomllib" 2>/dev/null && echo "$p"; done
-```
+**Windows**, with [MSYS2](https://www.msys2.org)
 
-If that prints nothing, Homebrew builds the bindings for another version by now: `brew info pygobject3`
-names the Pythons it was built with. Install one of those and look again.
-
-**Windows**, with [MSYS2](https://www.msys2.org), in its **UCRT64** terminal (not the MSYS one: its
-Python cannot open windows)
+`klementine.cmd` installs it with winget after a yes, and these parts of it. By hand, in its **UCRT64** terminal (not the
+MSYS one: its Python cannot open windows):
 
 ```bash
 pacman -S mingw-w64-ucrt-x86_64-gtk3 mingw-w64-ucrt-x86_64-python-gobject mingw-w64-ucrt-x86_64-python-cairo mingw-w64-ucrt-x86_64-sox
@@ -100,48 +88,48 @@ compositor, without which she stands in a box. Her shortcut she can only set in 
 
 ## Try her
 
-`python3` is the one you just found. On Ubuntu leave it out.
+On Windows it is `klementine.cmd` wherever this page says `./klementine`.
 
 ```bash
-python3 klementine check
+./klementine check
 ```
 
 ```bash
-python3 klementine doctor
+./klementine doctor
 ```
 
 The doctor prints a line for each thing: `ok`, `failed`, or `look`, a question only somebody who sees
 the screen can answer. It shows her for a few seconds and takes the keyboard for one. It uses folders
 of its own and leaves nothing behind.
 
-Then start her (`python3 klementine`) and go through the `look` lines, with a screenshot or with the
+Then start her (`./klementine`) and go through the `look` lines, with a screenshot or with the
 person. They know best whether she looks right.
 
-The unit tests (`python3 -m unittest`) are written for Linux. Elsewhere one that fails tells you
-something, but not that she is broken.
+The unit tests run on all three systems, with the Python she runs in (the doctor's line `system` names it): `-m unittest`.
+`tests/person.py` uses her for real. It takes the keyboard and moves her in and out again, so it is for a computer nobody is
+working on.
 
 ## When something fails
 
-Everything that differs between systems is in [`system.py`](klementine_desktop/system.py), plus the
-places in [`install.py`](klementine_desktop/install.py) and the two doors in
+Everything that differs between systems is in [`system.py`](klementine_desktop/system.py), plus the shortcuts in
+[`keys.py`](klementine_desktop/keys.py), the places in [`install.py`](klementine_desktop/install.py) and the two doors in
 [`remote.py`](klementine_desktop/remote.py). Put it right there, not where you noticed it, and keep
 what Linux does as it is. [AGENTS.md](AGENTS.md) has the rules of the house.
 
-What GTK 3.24's source says, so that you need not look it up:
+What GTK 3.24's source says and the test computers have shown, so that you need not look it up:
 
 | Code | macOS | Windows |
 | --- | --- | --- |
 | `seen`: a shadow, or she vanishes when another app is in front | The kind of window decides both. `TOOLBAR` has neither; `UTILITY`, `DOCK` and `NORMAL` have a shadow, `UTILITY` also hides (`kind_of_window`). Only counts before the window is first shown. | `UTILITY` keeps her off the taskbar. |
 | `seen`: clicks beside her | GTK's input shape does nothing here. It depends on macOS letting clicks through fully transparent pixels. | GTK answers "nobody is here" outside her shape. |
-| `seen`: in front | Only one level above normal windows. | Set as topmost when shown. |
+| `seen`: in front | GTK's level lets other windows cover her, and it knows no Spaces. She asks macOS for both herself (`stay_in_front`). | Set as topmost when shown. |
+| `seen`: a button of hers needs two clicks | GTK spends the first click on waking the app. She tells it that it is awake (`_hear_every_click`). | Not there. |
 | `display` | Every window can be transparent. | Only windows without decoration, which hers are, and not with `GDK_WIN32_LAYERED=0`. |
-| `keyboard` | GTK makes the window the key window but does not bring the *app* to the front, so nobody could type in the field. She activates the app first (`_become_the_active_app`); macOS may still refuse that to an app the person has not used. | Windows may refuse the foreground to a program that was not used last (`take_keyboard`). |
+| `keyboard` | GTK makes the window the key window but does not bring the *app* to the front, so nobody could type in the field. She activates the app first (`take_keyboard`), and the one from before when her bubble closes (`give_keyboard_back`). | Windows refuses the foreground to a program that was not used last. Her shortcut counts as use. |
 | `modest` | GTK refuses the keyboard for her body. | The same, also when she is clicked. |
 | `stop` | As on Linux. | A job keeps everything a command starts (`keep_together`). `taskkill /T` alone follows parents and misses what bash has started. |
 | `shell` | Apple's bash 3.2, with Homebrew added to the `PATH`. | The bash of the MSYS2 her Python lives in, never WSL's (`bash`). `klementine: command not found` means the `PATH` did not arrive (`around_bash`). |
 | `ears` | Perfect silence means the permission is missing: System Settings, Privacy & Security, Microphone, for the program that started her. | Windows' default input. |
-
-On macOS she also has an icon in the Dock, and stays on the Space she was started on.
 
 Stay with Python's standard library and GTK where you can: she has to be able to change herself
 without installing anything.
@@ -151,30 +139,25 @@ without installing anything.
 With the person's yes:
 
 ```bash
-python3 klementine install
+./klementine install
 ```
 
-It prints what it did. On macOS that is a LaunchAgent and `~/.local/bin/klementine`, on Windows a file
-in the Startup folder. `klementine uninstall` takes it back. Where `klementine` is not found, the
-folder it lies in is missing from the `PATH`; on Windows that is `~/.local/share/klementine-desktop/bin`.
+It prints what it did, and `klementine uninstall` takes all of it back.
 
-**The shortcuts.** In GNOME she sets them. Elsewhere one has to run `klementine call`, to write to her, and, if
-the person wants a second one, another `klementine talk`, to speak. With only the first, pressing it in the open
-bubble makes her listen.
+| | Linux | macOS | Windows |
+| --- | --- | --- | --- |
+| Starts with the desktop | `~/.config/autostart` | a LaunchAgent | a link in the Startup folder |
+| Among the apps | `~/.local/share/applications` | `~/Applications/Klementine.app` | a link in the start menu |
+| `klementine` in a terminal | `~/.local/bin` | Homebrew's `bin` | `~/.local/share/klementine-desktop/bin`, added to your `PATH` |
+| The shortcuts | GNOME's own settings keep them | she holds them while she runs | she holds them while she runs |
 
-- *macOS:* in the Shortcuts app, a new shortcut with "Run Shell Script" and
-  `~/.local/bin/klementine call`, then "Add Keyboard Shortcut" in its details. Not `Ctrl+Space`: macOS
-  switches keyboard layouts with it. `Ctrl+Option+Space` does that too.
-- *Windows:* a link in the start menu can carry one, with `Ctrl+Alt` and a letter. In PowerShell:
+**The shortcuts.** `Ctrl+Space` to write to her and `Ctrl+Shift+Space` to speak, unless something uses them already: then
+she says so and takes the next one in the list `call` under `[shortcut]`. A Mac with two keyboard layouts switches between them
+with `Ctrl+Space`, so there it is `Option+Space`.
 
-  ```powershell
-  $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Klementine.lnk")
-  $link.TargetPath = "$env:USERPROFILE\.local\share\klementine-desktop\bin\klementine.cmd"
-  $link.Arguments = "call"; $link.WindowStyle = 7; $link.Hotkey = "CTRL+ALT+K"; $link.Save()
-  ```
-
-  `klementine uninstall` does not know about this link: remove it yourself.
-- *KDE, XFCE, Sway …:* in the settings for shortcuts, with the path `klementine install` prints.
+Outside of GNOME, Linux has no common way to set one. In the settings for shortcuts of KDE, XFCE or Sway, let a key of
+the person's choice run `klementine call`, to write to her, and, if they want, another `klementine talk`, to speak, with the
+path `klementine install` prints. With only the first, pressing it in the open bubble makes her listen.
 
 A click on her does the same as the shortcut, so she is of use without one.
 
@@ -184,5 +167,5 @@ Tell the person in a few lines which of the eight points above are true now, whi
 you could not see. Do not call it done while one of the first six is open; a shortcut or a microphone
 they did not want is not open.
 
-If you corrected something, commit it here, change the table at the top to what you have really seen
-("works on macOS 15.5"), and offer the person to send it back to the project. They decide.
+If you corrected something, commit it here, and offer the person to send it back to the project, with what you have really
+seen ("works on Fedora 43 with KDE"). They decide.

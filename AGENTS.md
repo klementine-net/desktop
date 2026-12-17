@@ -1,12 +1,12 @@
 # Agents: Klementine Desktop
 
-A small companion with a terminal, at home on Ubuntu. Read README.md first. If you are to bring her to
+A small companion with a terminal, on Ubuntu, macOS and Windows. Read README.md first. If you are to bring her to
 a computer, go to INSTALL.md. If you are her, working on your own source: this is you, and
 `klementine reload` is how a change becomes real.
 
 | File | What it is |
 | --- | --- |
-| `klementine` | The launcher. It keeps her running, starts her again, and falls back to the last version that worked. It imports nothing of hers for that: if it breaks, nothing catches her. |
+| `klementine`, `klementine.cmd` | The launcher, and what starts it on Windows. Both get what she needs first, if the person says yes. It keeps her running, starts her again, and falls back to the last version that worked. It imports nothing of hers for that: if it breaks, nothing catches her. |
 | `cli.py` | Every `klementine ...` command. `klementine call` runs at each press of the shortcut, so nothing slow is imported at the top. |
 | `app.py` | Puts everything together on GTK's main loop. Other threads come back through `on_main`. |
 | `harness.py`, `models.py`, `prompt.md` | The loop, the two model APIs, her prompt. No GTK in here. |
@@ -19,16 +19,20 @@ a computer, go to INSTALL.md. If you are her, working on your own source: this i
 | `web.py` | Reading a page for a plugin: once, under her own name. |
 | `voice.py`, `remote.py`, `install.py` | The microphone, the door for `klementine ...`, moving in and out. |
 | `system.py` | Everything that differs between Linux, macOS and Windows. |
+| `keys.py` | Her shortcuts on macOS and Windows, where she holds them herself while she runs. |
 | `check.py` | What has to work before `klementine reload` restarts her. |
 | `doctor.py`, `INSTALL.md` | What she needs from a computer, and how she comes to another one. |
 | `config.toml` | Every setting with its default and its explanation. The only place for defaults. |
+| `icon.svg`, `icon.png` | Her picture among the apps. The second is the first, 256 wide, for macOS and Windows. |
+| `tests/person.py`, `tests/hands.py` | A first day with her, with real keys, a real mouse and pictures. `tests/desktop.sh` gives it a GNOME of its own. |
 
 ## Rules
 
 - **Standard library and GTK 3**, on Ubuntu with `/usr/bin/python3`. No PyPI: she has to be able to
   change herself without installing anything.
-- **Ask `system.NAME` only in `system.py`**, and for the places in `install.py` and `config.py`. What has
-  never run says so, there and in the table of INSTALL.md; whoever runs it changes both.
+- **Ask `system.NAME` only in `system.py` and `keys.py`**, and for the places in `install.py` and `config.py`.
+- **She is the same on all three systems.** What README.md promises holds on each, and `tests/person.py` is where that is
+  shown: a new promise gets its step there.
 - **She is flat.** One shape in one colour and a face in another. No shadow, no gradient, no outline.
   What she throws is a piece of her, in her colour. What she is doing is the shape she takes; a new
   state gets a shape and a face, not an icon.
@@ -52,7 +56,7 @@ a computer, go to INSTALL.md. If you are her, working on your own source: this i
 
 The tests use folders of their own and a model that plays a script. Look at her too: `tools/render.py`
 renders faces and scenes without a window, and a test of the real windows belongs in a nested desktop
-(`gnome-shell --headless --wayland --virtual-monitor 1600x1000` on its own D-Bus), not on the one
-somebody is working on.
+(`KLEMENTINE_PERSON=1 tests/desktop.sh /usr/bin/python3 -m tests.person`), not on the one somebody is working on. For macOS
+and Windows, push to a branch: GitHub runs all of it there, and its pictures are at the bottom of the run.
 
 Commits go to `main`, with a gitmoji and a sentence that says what is different now.
