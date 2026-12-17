@@ -143,13 +143,12 @@ class Hands(Gtk.Box):
 
     def __init__(self) -> None:
         super().__init__(spacing=6)
-        self.mic = Gtk.Button.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.BUTTON)
-        self.go = Gtk.Button()
-        arrow = Gtk.DrawingArea()
-        arrow.set_size_request(16, 16)
-        arrow.connect("draw", self._draw_arrow)
-        self.go.add(arrow)
-        for button, kind in ((self.mic, "mic"), (self.go, "go")):
+        self.mic, self.go = Gtk.Button(), Gtk.Button()
+        for button, kind, lines in ((self.mic, "mic", self._microphone), (self.go, "go", self._arrow)):
+            sign = Gtk.DrawingArea()  # drawn here, because not every computer has a set of icons
+            sign.set_size_request(16, 16)
+            sign.connect("draw", self._draw, lines)
+            button.add(sign)
             button.get_style_context().add_class("hand")
             button.get_style_context().add_class(kind)
             button.set_focus_on_click(False)  # you go on writing after a click
@@ -168,19 +167,35 @@ class Hands(Gtk.Box):
         style = self.mic.get_style_context()
         (style.add_class if on else style.remove_class)("on")
 
-    def _draw_arrow(self, area: Gtk.DrawingArea, ctx: cairo.Context) -> bool:
+    def _draw(self, area: Gtk.DrawingArea, ctx: cairo.Context, lines: Callable[[cairo.Context], None]) -> bool:
         colour = area.get_style_context().get_color(area.get_state_flags())
         ctx.set_source_rgba(colour.red, colour.green, colour.blue, colour.alpha)
         ctx.translate(area.get_allocated_width() / 2 - 8, area.get_allocated_height() / 2 - 8)
         ctx.set_line_width(2)
         ctx.set_line_cap(cairo.LINE_CAP_ROUND)
         ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-        ctx.move_to(14, 3)  # the sign on the Enter key
+        lines(ctx)
+        ctx.stroke()
+        return False
+
+    @staticmethod
+    def _arrow(ctx: cairo.Context) -> None:
+        """The sign on the Enter key."""
+        ctx.move_to(14, 3)
         ctx.line_to(14, 8)
         ctx.arc(12, 8, 2, 0, math.pi / 2)
         ctx.line_to(2, 10)
         ctx.move_to(6, 6)
         ctx.line_to(2, 10)
         ctx.line_to(6, 14)
-        ctx.stroke()
-        return False
+
+    @staticmethod
+    def _microphone(ctx: cairo.Context) -> None:
+        ctx.arc(8, 3, 2.75, math.pi, 0)
+        ctx.arc(8, 7.5, 2.75, 0, math.pi)
+        ctx.close_path()
+        ctx.fill()
+        ctx.set_line_width(1.6)
+        ctx.arc_negative(8, 7.5, 5.2, math.pi, 0)
+        ctx.move_to(8, 12.7)
+        ctx.line_to(8, 15.2)
