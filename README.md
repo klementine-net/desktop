@@ -95,7 +95,8 @@ things a sentence can't, with a little Python: [docs/plugins.md](docs/plugins.md
 
 Everything is in one file, `~/.config/klementine-desktop/config.toml`, and every setting is explained in
 it. Save it and the change is there: her size and colours, the model, the shortcut, how often she
-wanders, when she sleeps.
+wanders, when she sleeps. *Settings* in her menu opens it. The place is the same on Ubuntu, macOS and
+Windows: `~` is your home folder, on Windows `C:\Users\you`.
 
 **Any model.** `provider = "anthropic"` speaks to Claude. `provider = "openai"` speaks to every server
 with OpenAI's chat completions, so also OpenRouter, Mistral, Groq, or Ollama on your own computer:

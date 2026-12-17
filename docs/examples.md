@@ -80,9 +80,12 @@ She does not hide for that. She says who she is and does not pass for a browser.
 minutes at most. Where a site says no, she stops and tells you. She does not read a site's terms or its
 `robots.txt`: whether a page may be watched by a program is for you to check.
 
-What she reads was written by somebody else. The five plugins only show it. When you ask her about it, it
-reaches her as something she read, not as something you said, and her commands still wait for your *Yes*.
+The five commands above only show you what they fetched. When she reads it for you, as in
+`/news in three sentences`, she takes it as what a page says and not as what you say, and her commands still
+wait for your *Yes*.
 
-The weather data is from [Open-Meteo](https://open-meteo.com) (CC BY 4.0, free for non-commercial use), the articles
-and events are from [Wikipedia](https://wikipedia.org) (CC BY-SA 4.0), the holidays from
-[Nager.Date](https://date.nager.at).
+## Where it comes from
+
+- Weather: [Open-Meteo](https://open-meteo.com), CC BY 4.0. Its free service is for non-commercial use.
+- Articles and events: [Wikipedia](https://wikipedia.org), CC BY-SA 4.0.
+- Holidays: [Nager.Date](https://date.nager.at).

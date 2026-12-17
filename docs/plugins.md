@@ -1,6 +1,7 @@
 # Plugins
 
-A plugin is one file in `~/.config/klementine-desktop/plugins/`. It is live as soon as it is
+A plugin is one file in `~/.config/klementine-desktop/plugins/`. That is the same folder on Ubuntu, macOS
+and Windows: `~` is your home folder, on Windows `C:\Users\you`. The file is live as soon as it is
 saved: no restart, no registration. Saving it again replaces it, deleting it removes everything it
 added. If it breaks, she goes on without it and `klementine plugins` shows the traceback.
 
