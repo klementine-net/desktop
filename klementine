@@ -88,9 +88,15 @@ def find_her_python():
         return
     brew = shutil.which("brew") or next((b for b in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if os.path.exists(b)), "")
 
+    def is_hers(python):
+        try:
+            return not subprocess.run([python, "-c", "import gi, cairo, tomllib"], stderr=subprocess.DEVNULL).returncode
+        except OSError:  # a link that a Python left behind
+            return False
+
     def go_on():
-        for python in sorted(glob.glob(os.path.join(os.path.dirname(brew), "python3.*")), reverse=True) if brew else []:
-            if python[-1].isdigit() and not subprocess.run([python, "-c", "import gi, cairo, tomllib"], stderr=subprocess.DEVNULL).returncode:
+        for python in sorted(glob.glob(os.path.join(os.path.dirname(brew), "python3.*[0-9]")), reverse=True) if brew else []:
+            if is_hers(python):
                 os.execv(python, [python, *sys.argv])
     go_on()
     needs = MISSING.get("darwin" if sys.platform == "darwin" else "linux")

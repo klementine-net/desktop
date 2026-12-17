@@ -128,17 +128,8 @@ class Mac(Hands):
         subprocess.run(["screencapture", "-x", str(file)], check=True)
 
     def neighbour(self, file):
-        subprocess.run(["open", "-e", str(file)], check=True)
-        time.sleep(5)
-        self.script('tell application "Finder" to set all to bounds of window of desktop\n'
-                    'tell application "TextEdit" to set bounds of window 1 to {0, 30, item 3 of all, (item 4 of all) - 80}\n'
-                    'tell application "TextEdit" to activate')
-
-    def script(self, text):
-        done = subprocess.run(["osascript", "-e", text], capture_output=True, text=True, timeout=60)
-        if done.returncode:
-            print("osascript:", done.stderr.strip(), flush=True)
-        return done.stdout.strip()
+        subprocess.run(["open", "-a", "TextEdit", str(file), "--args", "-WidthInChars", "400", "-HeightInChars", "200"], check=True)  # over all
+        time.sleep(6)
 
     def shell(self, command):
         return ["env", "-i", f"HOME={Path.home()}", f"USER={os.environ['USER']}", "TERM=xterm", "zsh", "-lic", command]  # as Terminal does

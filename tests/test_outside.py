@@ -1,6 +1,7 @@
 """The voice, the socket, the installation and the launcher."""
 
 import os
+import runpy
 import subprocess
 import sys
 import textwrap
@@ -190,6 +191,23 @@ class Launcher(OwnFolders):
 
     def test_gives_up_when_nothing_works(self):
         self.assertEqual(self.run_it(self.source("return 3")), 1)
+
+    @unittest.skipIf(os.name == "nt", "klementine.cmd sees to that there")
+    def test_finds_the_python_of_homebrew_that_can_open_windows(self):
+        brew = self.home / "brew"
+        brew.mkdir()
+        (brew / "python3.16t-intel64").symlink_to(brew / "gone")
+        (brew / "python3.15").symlink_to(brew / "gone")
+        for name, code in (("brew", 0), ("python3.14", 0), ("python3.13", 1), ("python3.14-config", 0)):
+            (brew / name).write_text(f"#!/bin/sh\nexit {code}\n")
+            (brew / name).chmod(0o755)
+        launcher = runpy.run_path(str(SOURCE / "klementine"), run_name="launcher")
+        with unittest.mock.patch("importlib.util.find_spec", return_value=None), unittest.mock.patch("sys.argv", ["klementine", "hop"]), \
+                unittest.mock.patch("shutil.which", return_value=str(brew / "brew")), \
+                unittest.mock.patch("os.execv", side_effect=InterruptedError) as goes_on:  # the real one never returns
+            with self.assertRaises(InterruptedError):
+                launcher["find_her_python"]()
+        goes_on.assert_called_once_with(str(brew / "python3.14"), [str(brew / "python3.14"), "klementine", "hop"])
 
 
 class Commands(OwnFolders):
