@@ -159,10 +159,10 @@ class Installation(OwnFolders):
 class Launcher(OwnFolders):
     """The launcher with small stand-ins for her: it must not need anything of hers."""
 
-    def source(self, body):
+    def source(self, body, settled=0.4):
         folder = self.home / "source"
         folder.mkdir(exist_ok=True)
-        text = (SOURCE / "klementine").read_text().replace("SETTLED = 8", "SETTLED = 0.4").replace("time.sleep(1)", "pass")
+        text = (SOURCE / "klementine").read_text().replace("SETTLED = 8", f"SETTLED = {settled}").replace("time.sleep(1)", "pass")
         (folder / "klementine").write_text(text)
         package = folder / "klementine_desktop"
         package.mkdir(exist_ok=True)
@@ -183,10 +183,16 @@ class Launcher(OwnFolders):
         self.assertEqual((self.home / "data/count").read_text(), "xxx")
 
     def test_goes_back_to_the_last_version_that_worked(self):
-        launcher = self.source("time.sleep(0.8)\nprint(os.environ.get('KLEMENTINE_FALLBACK'), flush=True)\nreturn 0")
+        # A start counts as one that worked after two seconds: a slow computer needs most of a second to fail.
+        launcher = self.source("""
+            if not os.environ.get("KLEMENTINE_FALLBACK"):
+                time.sleep(2.5)
+            print(os.environ.get("KLEMENTINE_FALLBACK"), flush=True)
+            return 0
+            """, settled=2)
         self.assertEqual(self.run_it(launcher), 0)
         self.assertEqual((data_dir() / "log.txt").read_text(), "None\n")
-        self.source("raise RuntimeError('broken')")
+        self.source("raise RuntimeError('broken')", settled=2)
         self.assertEqual(self.run_it(launcher), 0)
         log = (data_dir() / "log.txt").read_text()
         self.assertIn("RuntimeError: broken", log)
