@@ -136,9 +136,9 @@ of many tools and rules, the model gets a shell, its own transcript as a file it
 that shows the length, the time and the cost. The loop is [`harness.py`](klementine_desktop/harness.py),
 about 330 lines. What is added for a desktop is that a person may be asked first.
 
-She changes herself in two ways:
-
 ![Asked for a party hat, she writes one, and after that a dance.](docs/klementine.gif)
+
+She changes herself in two ways:
 
 - **Plugins.** One Python file each, live when saved: a reminder, a command, a hat, a new shape, a dance.
   [docs/plugins.md](docs/plugins.md) is the whole interface, for you and for her.
