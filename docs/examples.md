@@ -47,7 +47,32 @@ The first lines of each file say what else can be set: your holidays' country, W
 - "Every weekday at half past eight, tell me the weather and the one headline that matters." That is a plugin
   she can write herself, with the ones above to copy from.
 
-These have not been tried with a real model yet. She tells you what each command does before she runs it.
+These are ideas, not yet tried. She tells you what each command does before she runs it.
+
+## What she did when asked
+
+Real runs on a test desktop. The files, the letter and the concert are made up; what she did with them isn't. A Claude
+model decided, without being told what is in there, and every command ran. It answered her through files instead of over
+the network, so the waiting you will see with a key of your own may differ.
+
+**"How much did I spend on train tickets this year? Put them in one PDF for my taxes."**
+In a folder of 23 downloads named like `document-3.pdf` and `Your booking (1).pdf` she found the tickets by reading
+them, and looked at the photos too, in case one was a ticket. "You spent €455.90 on six train tickets this year." She
+had left out one that was there twice, and one that was cancelled and refunded.
+
+**"When do I have to answer the letter from my landlord? Remind me two days before."**
+The letter says "within four weeks of the date of this letter". She answered: by Friday 8 January, and the extra payment
+by 10 January. For the reminder she wrote herself a plugin of 25 lines.
+
+**"Every weekday at eight, tell me if I need an umbrella in Lisbon, and give me something good to read. Show me today's."**
+Another plugin, with the weather from Open-Meteo and Wikipedia's article of the day. "Today in Lisbon: no umbrella
+needed, only 8 % chance of rain."
+
+**"Tell me when there are tickets for this concert again: boathouse.example/winter"**
+She added her page watcher, read the page once, and chose to look every 15 minutes for "Sold out" to go away. Six
+minutes later she was asleep. After a quarter of an hour she looked, woke up and said: "'sold out' is gone", with the link.
+
+On the way she was also asked for a page that did not answer. She said so, and asked whether the address was right.
 
 ## Why from your own computer
 

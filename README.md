@@ -6,13 +6,15 @@ A small orange shape with a face that hops around on your screen. Call her, type
 she does it, because she has a terminal. What she can't do yet, she writes herself: a reminder, a dance, a hat.
 She is at home on Ubuntu and prepared for macOS and Windows.
 
-![She is asked what fills up the disk, says what she wants to do, and waits for a yes. Asked for a party hat, she writes one, and after that a dance.](docs/klementine.gif)
+![Somebody asks what they spent on train tickets this year, and for one PDF of them. She says what she wants to do, waits for a yes, and answers: 455.90 euros for six tickets. One was there twice, one was cancelled and refunded. Asked to open it, she does.](docs/tickets.gif)
 
-*Drawn with her own code, the hat and the dance included. Only the 41 GB of videos are made up.*
+*A real run on a test desktop. The files are made up, the run isn't: nobody told her that one ticket was there twice and
+another refunded. Only the waiting is shortened.* [Three more](docs/examples.md#what-she-did-when-asked)
 
 > [!WARNING]
-> Early development. So far she is tested in a nested GNOME 46 session, with scripted models and a
-> generated voice: not yet in everyday use, nor with a real model or microphone. On macOS and Windows
+> Early development. So far she has lived on a test desktop (GNOME 46): with scripted answers, a generated voice, and
+> [a few real jobs](docs/examples.md#what-she-did-when-asked), for which a Claude model answered her through files
+> instead of over the network. Not yet tried: everyday use, a key of your own, a real microphone. On macOS and Windows
 > she has never run ([what that means](#on-a-mac-on-windows-or-anywhere-else)). She runs commands
 > on your computer with your rights. By default she tells you what each one does, and waits.
 
@@ -129,6 +131,10 @@ about 330 lines. What is added for a desktop is that a person may be asked first
 
 She changes herself in two ways:
 
+![Asked for a party hat, she writes one, and after that a dance.](docs/klementine.gif)
+
+*Drawn with her own code, the hat and the dance included; what she is asked here is staged.*
+
 - **Plugins.** One Python file each, live when saved: a reminder, a command, a hat, a new shape, a dance.
   [docs/plugins.md](docs/plugins.md) is the whole interface, for you and for her.
 - **Her own source.** It is a git repository she may edit. `klementine reload` checks the change and
@@ -160,6 +166,21 @@ is in one file, [`system.py`](klementine_buddy/system.py).
   tool, and is small enough to know and change all of herself. By default she asks before every command, in plain words.
 - **Not dictation.** [Whisper](https://github.com/openai/whisper) and the apps built on such models turn your
   voice into text. For her that is only the beginning: it is how she hears you.
+
+## Roadmap
+
+What comes next, roughly in this order:
+
+1. **Everyday use.** With a key and a microphone, for weeks and not for a demo.
+2. **Web search.** She can read a page whose address she knows. She should find it herself, with a search service
+   of your choice.
+3. **Using a browser.** Many sites are made by scripts, and she sees little or nothing of them. With a browser of her own
+   she can look up a train on [bahn.de](https://www.bahn.de): pick the day, compare the connections, show you the
+   best one. She stops before anything is bought or sent: that part is yours.
+4. **A safe mode.** Folders she stays in, things she never does, and commands that run closed off from the rest.
+5. **Mac and Windows.** The code is there; it needs people who try it.
+
+Missing something? [Say so](https://github.com/klementine-net/buddy/issues).
 
 ## Contributing
 
