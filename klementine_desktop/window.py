@@ -438,8 +438,7 @@ class Bubble(Gtk.Window):
         self.over.add_overlay(self.corner)
         self.add(self.over)
         self.over.show()
-        for part in (self.card, self.corner, self.hands):  # each gets its place after the one before it
-            part.connect("size-allocate", lambda *_: self._reshape())
+        self.card.connect("size-allocate", lambda *_: self._reshape())
         self.over.connect("get-child-position", self._on_the_edge)
         self.card.show()
         self.holder.show()
@@ -469,18 +468,24 @@ class Bubble(Gtk.Window):
             self._show_parts()
 
     def _on_the_edge(self, _over: Gtk.Overlay, buttons: Gtk.Widget, place: Gdk.Rectangle) -> bool:
-        a, size, corner = self.card.get_allocation(), buttons.get_preferred_size()[1], buttons is self.corner
-        place.width, place.height = size.width, size.height
-        left = self.corner_on_the_left if corner else self.on_the_left
-        place.x = a.x + PADDING if left else a.x + a.width - PADDING - size.width
-        place.y = a.y - OVER if corner else a.y + a.height - size.height + OVER
+        place.x, place.y, place.width, place.height = self._edge(buttons)
         return True
+
+    def _edge(self, buttons: Gtk.Widget) -> tuple[int, int, int, int]:
+        """Where these belong: what is on the corner hangs over the card's upper edge, the others over the lower one."""
+        a, size, corner = self.card.get_allocation(), buttons.get_preferred_size()[1], buttons is self.corner
+        left = self.corner_on_the_left if corner else self.on_the_left
+        return (a.x + PADDING if left else a.x + a.width - PADDING - size.width,
+                a.y - OVER if corner else a.y + a.height - size.height + OVER, size.width, size.height)
 
     def _choose_the_edge(self) -> None:
         """The buttons hang where the tail is not, and the wave ends before them."""
         taken = self.hands.get_preferred_width()[1] + 12 if self.buttons == "edge" else 0
+        before = self.on_the_left, self.corner_on_the_left
         self.on_the_left = not self.below and self.tail_x > WIDTH - MARGIN - PADDING - taken
         self.corner_on_the_left = self.below and self.tail_x > WIDTH / 2 + 12
+        if before != (self.on_the_left, self.corner_on_the_left):
+            self._reshape()
         self.row.set_margin_start(taken if self.on_the_left else 0)
         self.row.set_margin_end(0 if self.on_the_left else taken)
         self.over.queue_resize()
@@ -706,9 +711,7 @@ class Bubble(Gtk.Window):
             a = self.card.get_allocation()
             region = cairo.Region(cairo.RectangleInt(a.x, a.y, a.width, a.height))
             for over in [self.corner] + [self.hands] * (self.buttons == "edge" and self.hands.get_visible()):
-                if over.get_realized():  # it has a window of its own, so its allocation does not say where it is in this one
-                    x, y = over.translate_coordinates(self, 0, 0)
-                    region.union(cairo.RectangleInt(x, y, over.get_allocated_width(), over.get_allocated_height()))
+                region.union(cairo.RectangleInt(*self._edge(over)))  # GTK moves it only after this
             self.get_window().input_shape_combine_region(region, 0, 0)
             self.queue_draw()
 
