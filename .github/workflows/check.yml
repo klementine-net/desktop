@@ -1,5 +1,6 @@
 # The only place where she runs on macOS and Windows before somebody with such a computer tries her.
-# A red job there is a finding, not an accident: read what the doctor says, then INSTALL.md.
+# A failed step there is a finding, not an accident: read what the doctor says, then INSTALL.md. It does
+# not turn the whole check red (continue-on-error) until somebody has seen her on that system.
 name: check
 on: [push, pull_request]
 permissions:
@@ -16,6 +17,7 @@ jobs:
 
   macos:
     runs-on: macos-latest
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - run: brew install gtk+3 pygobject3 python@3.14 sox
@@ -28,6 +30,7 @@ jobs:
 
   windows:
     runs-on: windows-latest
+    continue-on-error: true
     defaults:
       run:
         shell: msys2 {0}

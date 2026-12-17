@@ -1,0 +1,28 @@
+name: Something went wrong
+description: She did not start, did not do what she says, or did something she should not.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Read what you paste before you send it, and leave out keys, names and paths you want to keep.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you saw, and what you expected instead. A screenshot helps when it is about how she looks.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: Ubuntu 24.04, GNOME 46, Wayland
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: What she says about it
+      description: What `klementine doctor` prints, and the last lines of `~/.local/share/klementine-buddy/log.txt`.
+      render: text

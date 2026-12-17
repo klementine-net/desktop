@@ -6,7 +6,9 @@ A small orange shape with a face that hops around on your screen. Call her, type
 she does it, because she has a terminal. What she can't do yet, she writes herself: a reminder, a dance, a hat.
 She is at home on Ubuntu and prepared for macOS and Windows.
 
-![Her faces: one orange shape that becomes a triangle to think, a square to work, a heart when you pet her](docs/faces.png)
+![She is asked what fills up the disk, says what she wants to do, and waits for a yes. Asked for a party hat, she writes one, and after that a dance.](docs/klementine.gif)
+
+*Drawn with her own code, the hat and the dance included. Only the 41 GB of videos are made up.*
 
 > [!WARNING]
 > Early development. So far she is tested in a nested GNOME 46 session, with scripted models and a
@@ -17,17 +19,15 @@ She is at home on Ubuntu and prepared for macOS and Windows.
 ## Start
 
 Ubuntu 24.04 with GNOME has everything she needs; there is nothing to build and nothing to download
-besides this folder. On a smaller system:
+besides her folder. Put it where it can stay, because she lives in it:
 
 ```bash
-sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 alsa-utils
-```
-
-In this folder:
-
-```bash
+git clone https://github.com/klementine-net/buddy.git klementine-buddy
+cd klementine-buddy
 ./klementine
 ```
+
+If a smaller system misses something: `sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 alsa-utils`.
 
 She pops up and asks whether she may move in. If you let her, she starts with your desktop, appears
 among your apps, and `Ctrl+Space` calls her from anywhere. `klementine uninstall` takes all of that back.
@@ -39,17 +39,7 @@ And she asks where you keep your things. Tell her, or let her look around: at th
 files, not into them. What she learns goes into her notes, `~/.config/klementine-buddy/notes.md`, which she has
 at hand in every conversation. To do it again, say "Look around again".
 
-## On a Mac, on Windows, or anywhere else
-
-The whole of her is in this folder, with a page for the agent you already use. Open the folder with it
-and say:
-
-> Read INSTALL.md and bring Klementine to this computer.
-
-[INSTALL.md](INSTALL.md) tells it what she needs, what has to be true at the end, what it has to ask
-you first, and where to put something right. `klementine doctor` tries out on your computer what she
-needs from it. The parts for macOS and Windows are written, but nobody has started them yet: you would
-be the first, and something will probably need a correction.
+For her newest version, `git pull` in her folder and `klementine reload`.
 
 ## With her
 
@@ -115,9 +105,23 @@ api_base = "http://localhost:11434/v1"
 (`engine = "command"`, for example whisper.cpp). Anthropic has no service for it, so with Claude alone
 you need a second key to talk to her.
 
+## On a Mac, on Windows, or anywhere else
+
+The whole of her is in this folder, with a page for the agent you already use. Open the folder with it
+and say:
+
+> Read INSTALL.md and bring Klementine to this computer.
+
+[INSTALL.md](INSTALL.md) tells it what she needs, what has to be true at the end, what it has to ask
+you first, and where to put something right. `klementine doctor` tries out on your computer what she
+needs from it. The parts for macOS and Windows are written, but nobody has started them yet: you would
+be the first, and something will probably need a correction.
+
 ## How she works
 
-She has one tool: `bash`. The idea is from Microsoft's
+![Her faces: one orange shape that becomes a triangle to think, a square to work, a heart when you pet her](docs/faces.png)
+
+What she is doing is the shape she takes: a triangle thinks, a square works, a heart was petted. She has one tool: `bash`. The idea is from Microsoft's
 [Freehand](https://github.com/microsoft/FreeHand) ([paper](https://arxiv.org/abs/2612.02442)): instead
 of many tools and rules, the model gets a shell, its own transcript as a file it may edit, and a meter
 that shows the length, the time and the cost. The loop is [`harness.py`](klementine_buddy/harness.py),
@@ -158,6 +162,9 @@ is in one file, [`system.py`](klementine_buddy/system.py).
   voice into text. For her that is only the beginning: it is how she hears you.
 
 ## Contributing
+
+The most useful thing right now is to try her and [say what broke](https://github.com/klementine-net/buddy/issues), above
+all on a Mac or on Windows, where nobody has. Found a way to make her do what she should not? See [SECURITY.md](SECURITY.md).
 
 `/usr/bin/python3 -m unittest` runs the tests; they need no key and open no window. [AGENTS.md](AGENTS.md)
 says how the code is organised. The idea of a character on the desktop you can talk to is an old one;
