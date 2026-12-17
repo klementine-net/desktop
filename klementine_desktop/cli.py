@@ -142,12 +142,16 @@ def _number(text: str) -> float:
 def _start() -> None:
     """Starts her apart from this terminal and waits until she is there."""
     data_dir().mkdir(parents=True, exist_ok=True)
-    subprocess.Popen([*system.starter(LAUNCHER), "run"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, **system.apart())
-    for _ in range(100):
+    she = subprocess.Popen([*system.starter(LAUNCHER), "run"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, **system.apart())
+    began, told = time.monotonic(), False
+    while time.monotonic() - began < 90 and she.poll() is None:  # on a new Windows the first start takes a while
         time.sleep(0.1)
         if is_there():
             return
+        if not told and time.monotonic() - began > 5:
+            told = True
+            print("The first start takes a moment.", flush=True)
     raise Problem("not_running", f"She did not come up. {data_dir() / 'log.txt'} says why.")
 
 
