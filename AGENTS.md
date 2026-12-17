@@ -1,8 +1,8 @@
 # Agents: Klementine Desktop
 
 A small companion with a terminal, on Ubuntu, macOS and Windows. Read README.md first. If you are to bring her to
-a computer, go to INSTALL.md. If you are her, working on your own source: this is you, and
-`klementine reload` is how a change becomes real.
+a computer, go to INSTALL.md. If you are her, working on your own source: this is you,
+`klementine reload` is how a change becomes real, and the last part says where it is kept.
 
 | File | What it is |
 | --- | --- |
@@ -57,7 +57,23 @@ a computer, go to INSTALL.md. If you are her, working on your own source: this i
 
 The tests use folders of their own and a model that plays a script. Look at her too: `tools/render.py`
 renders faces and scenes without a window, and a test of the real windows belongs in a nested desktop
-(`KLEMENTINE_PERSON=1 tests/desktop.sh /usr/bin/python3 -m tests.person`), not on the one somebody is working on. For macOS
-and Windows, push to a branch: GitHub runs all of it there, and its pictures are at the bottom of the run.
+(`KLEMENTINE_PERSON=1 tests/desktop.sh /usr/bin/python3 -m tests.person`), not on the one somebody is working on.
 
-Commits go to `main`, with a gitmoji and a sentence that says what is different now.
+## Where a change goes
+
+That depends on whose Klementine you are changing.
+
+**Klementine herself, for everybody who has her.** That is the repository `klementine-net/desktop`. Commits go to
+`main`, with a gitmoji and a sentence that says what is different now. For macOS and Windows, push to a branch
+first: GitHub runs all of it there, and its pictures are at the bottom of the run. Without the right to push
+there, it is a fork and a pull request.
+
+**One person's copy**, when you are her, or change her for the person she lives with. The change is theirs:
+
+- Commit it on a branch of theirs, so that it can be taken back and `main` stays what everybody has. Once:
+  `git switch -c mine --track origin/main`.
+- Her newest version comes in under their changes with `git pull --rebase`, then `klementine reload`. If the
+  two don't fit together, `git rebase --abort` leaves the copy as it was: say which change does not fit.
+- To keep the changes somewhere else too, or to show them to others, the person needs a fork of their own
+  to push that branch to. Ask before you make one: it is public, under their name.
+- What everybody should have is a pull request from that fork.

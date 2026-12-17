@@ -42,7 +42,7 @@ And she asks where you keep your things. Tell her, or let her look around: at th
 files, not into them. What she learns goes into her notes, `~/.config/klementine-desktop/notes.md`, which she has
 at hand in every conversation. To do it again, say "Look around again".
 
-For her newest version, `git pull` in her folder and `klementine reload`.
+For her newest version, `git pull --rebase` in her folder and `klementine reload`. What you or she changed in her stays.
 
 ## With her
 
