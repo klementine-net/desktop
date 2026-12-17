@@ -15,6 +15,7 @@ a computer, go to INSTALL.md. If you are her, working on your own source: this i
 | `moves.py`, `worn.py` | Her animations, each a function of time, and what sits on her head. |
 | `window.py`, `field.py` | Her two windows, the body and the bubble, and what you write into. |
 | `plugins.py`, `docs/plugins.md` | What a plugin may do. The two change together. |
+| `commands.py` | `/add`, `/remove` and the list. She comes without commands: a new one goes into `examples/plugins`, never in here. |
 | `web.py` | Reading a page for a plugin: once, under her own name. |
 | `voice.py`, `remote.py`, `install.py` | The microphone, the door for `klementine ...`, moving in and out. |
 | `system.py` | Everything that differs between Linux, macOS and Windows. |

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 import threading
 import traceback
@@ -15,6 +16,7 @@ from .problem import Problem
 from .web import fetch
 from .worn import Worn
 
+NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")  # of a command in words: NAME.md
 EVENTS = ("called", "asked", "ran", "answered", "petted", "slept", "woke")
 
 
@@ -256,7 +258,7 @@ class Her:
 
 
 class Plugin:
-    """One file: either `her` is there and it runs, or `trouble` says why not."""
+    """One file, Python or a command in words: either `her` is there and it runs, or `trouble` says why not."""
 
     def __init__(self, path: Path):
         self.path, self.name = path, path.stem
@@ -275,6 +277,9 @@ def load(app: Any, path: Path) -> Plugin:
         print(f"plugin {plugin.name}: {trouble}", file=sys.stderr)
     her = Her(app, plugin.name, report)
     try:
+        if path.suffix == ".md":
+            _in_words(plugin, her, path.read_text("utf-8").strip())
+            return plugin
         spec = importlib.util.spec_from_file_location(f"klementine_plugin_{plugin.name}", path)
         module = importlib.util.module_from_spec(spec)
         # Not through the import cache: two saves within a second would be taken for one.
@@ -290,6 +295,15 @@ def load(app: Any, path: Path) -> Plugin:
     return plugin
 
 
+def _in_words(plugin: Plugin, her: Her, words: str) -> None:
+    """NAME.md holds what you want from her: /NAME asks for it, with what you type behind it."""
+    if not words:
+        raise ValueError("it is empty")
+    plugin.about = words.split("\n")[0]
+    her.command(plugin.name, lambda rest: her.ask(f"{words}\n\n{rest}" if rest else words))
+    plugin.her = her
+
+
 class Plugins:
     """Keeps what runs in step with the files in the folder."""
 
@@ -302,7 +316,9 @@ class Plugins:
         folder = self.app.config.plugins_dir()
         folder.mkdir(parents=True, exist_ok=True)
         off = self.app.config["plugins"]["off"]
-        files = {p.stem: p for p in sorted(folder.glob("*.py")) if not p.name.startswith((".", "_")) and p.stem not in off}
+        found = [p for p in sorted(folder.glob("*.md")) if NAME.fullmatch(p.stem)]
+        found += [p for p in sorted(folder.glob("*.py")) if not p.name.startswith((".", "_"))]
+        files = {p.stem: p for p in found if p.stem not in off}
         for name in [n for n in self.all if n not in files or self.all[n].path != files[n]]:
             self._drop(name)
         loaded = []
@@ -339,6 +355,10 @@ class Plugins:
 
     def command(self, name: str) -> Callable[[str], str | None] | None:
         return next((her.commands[name][0] for her in self.running if name in her.commands), None)
+
+    def holder(self, name: str) -> Plugin | None:
+        """The plugin that has the command /name."""
+        return next((p for p in self.all.values() if p.her and name in p.her.commands), None)
 
     def report(self) -> str:
         """Every plugin and whether it runs, for her and for the person."""

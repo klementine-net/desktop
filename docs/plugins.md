@@ -1,8 +1,12 @@
 # Plugins
 
-A plugin is one Python file in `~/.config/klementine-buddy/plugins/`. It is live as soon as it is
+A plugin is one file in `~/.config/klementine-buddy/plugins/`. It is live as soon as it is
 saved: no restart, no registration. Saving it again replaces it, deleting it removes everything it
 added. If it breaks, she goes on without it and `klementine plugins` shows the traceback.
+
+The smallest one needs no Python. A file `standup.md` in that folder is the command `/standup`: its text is
+what she is asked, followed by what you type behind it. `/add standup Sum up what I committed since yesterday.`
+writes such a file. Everything else is Python:
 
 ```python
 """Says hello when you call her."""           # the first line is its description

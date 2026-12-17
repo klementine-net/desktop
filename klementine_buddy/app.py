@@ -22,7 +22,7 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import install, system, voice  # noqa: E402
+from . import commands, install, system, voice  # noqa: E402
 from .config import Config, config_dir, config_path, data_dir, write_first_config  # noqa: E402
 from .face import FACES  # noqa: E402
 from .moves import MOVES  # noqa: E402
@@ -444,9 +444,12 @@ class App:
             name, _, rest = text[1:].partition(" ")
             if name == "new":
                 return self.new_conversation()
-            command = self.plugins.command(name)
+            command = self.plugins.command(name) or commands.hers(self.plugins, name)
             if command:
-                answer = command(rest.strip())
+                try:
+                    answer = command(rest.strip())
+                except Problem as problem:
+                    return self._trouble(problem, text)
                 if isinstance(answer, Work):
                     self._wait_for(answer, text)
                 elif answer:
@@ -849,7 +852,7 @@ class App:
 
         def start() -> None:
             name, _, rest = text.lstrip("/").partition(" ")
-            command = self.plugins.command(name)
+            command = self.plugins.command(name) or commands.hers(self.plugins, name)
             if not command:
                 there = ", ".join(f"/{name}" for her in self.plugins.running for name in her.commands)
                 raise Problem("bad_command", f"No plugin has a command /{name}. There are {there or 'none yet'}.")

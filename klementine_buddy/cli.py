@@ -35,7 +35,9 @@ Her body:
 What she runs on:
   klementine ask TEXT         give her a request, as if you had typed it in her bubble
   klementine look FILE        show her an image (she uses this in her own commands)
-  klementine /NAME [TEXT]     a command one of the plugins brings, answered here
+  klementine /NAME [TEXT]     a command, answered here; "/" alone lists the ones you have
+  klementine /add [NAME]      what there is to add, or add it; /add NAME "WHAT YOU WANT" makes your own
+  klementine /remove NAME     take one away
   klementine plugins          every plugin, whether it runs, and what is wrong with it
   klementine reload           check her source and restart her into it
   klementine check            only the check

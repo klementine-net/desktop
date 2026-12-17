@@ -1,4 +1,4 @@
-"""Reads her answers aloud with spd-say, which Ubuntu brings along. "/hush" stops her."""
+"""Reads her answers aloud. It needs spd-say, which Ubuntu brings along. "/hush" stops her."""
 
 import re
 import subprocess

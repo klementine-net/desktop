@@ -65,17 +65,26 @@ Both are free in GNOME, but not everywhere: VS Code and JetBrains use them, Emac
 seeing them once they are hers. Any other keys go into `[shortcut]`, for example `call = "<Super>k"`.
 She tells you if your desktop uses them already.
 
-## What you can do with her
+## Commands are yours to add
 
-Copy one of the [examples](docs/examples.md) over, and type into her bubble:
+Ask her for things in your own words: "What did I work on this week?" What you ask for often can become a
+command. She comes without any. Type this into her bubble:
 
-- `/weather Lisbon`: the next seven days. When it rains at home, she takes an umbrella.
-- `/wiki`: Wikipedia's article of the day in a few sentences. `/wiki clementine` for any other.
-- `/date 24 december`: the weekday, how far away, whether it is a holiday, and what happened then.
-- `/news`: the headlines. `/news in three sentences`: she sums them up.
-- `/watch example.org/tickets sold out`: she tells you when that is no longer true.
+```
+/add standup Sum up what I committed since yesterday, in three sentences.
+```
 
-Only the summary needs a key, the rest is free. And you can simply ask her for things: "What did I work on this week?"
+From now on `/standup` does it. `/add standup` with other words changes it, `/remove standup` takes it away, and
+`/` alone shows what you have.
+
+Some examples come along, to add or to learn from. `/add` lists them all:
+
+- `/add weather`, and `/weather Lisbon` tells you the next seven days. When it rains at home, she takes an umbrella.
+- `/add wiki`, and `/wiki` gives you Wikipedia's article of the day in a few sentences.
+- `/add watch`, and `/watch example.org/tickets sold out` tells you when that is no longer true.
+
+These three need no key and cost nothing. [More about the examples](docs/examples.md). A command can also do
+things a sentence can't, with a little Python: [docs/plugins.md](docs/plugins.md), or let her write it.
 
 ## Settings
 
