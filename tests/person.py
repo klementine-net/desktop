@@ -211,14 +211,25 @@ class Visit:
         x, y = where()
         self.hands.point(x - 600, y - 400)
         time.sleep(1.5)
-        self.hands.point(x - 200, y - 40)
-        time.sleep(0.4)
+        def looking():
+            return next(line for line in state().splitlines() if line.startswith("looking"))
+        self.hands.point(x - 200, y - 42)
+        there = looking()
         self.hands.picture(PICTURES / "looks.png")
-        looking = next(line for line in state().splitlines() if line.startswith("looking"))
-        if sys.platform == "linux":
-            return f"GNOME on Wayland does not say where the pointer is over a Wayland window ({looking})"
-        if looking != "looking: -1.0, 0.0":
-            raise Broken(looking)
+        if sys.platform != "linux":
+            if there != "looking: -1.0, 0.0":
+                raise Broken(there)
+            return
+        # GNOME on Wayland says where the pointer is only over a window of X11, so there her own bubble has to do.
+        self.hands.press("ctrl", "space")
+        time.sleep(1.2)
+        self.hands.point(*sign("cross"))
+        there = looking()
+        self.hands.press("escape")
+        time.sleep(0.8)
+        if there == "looking: 0.0, 0.0":
+            raise Broken("She does not even look at a pointer over her own bubble")
+        return "only over windows of X11, the others GNOME on Wayland keeps to itself"
 
     def stops(self):
         """Stop ends a command and everything it started"""
@@ -394,7 +405,7 @@ def main():
             visit.hands.picture(PICTURES / f"{number:02}-{name}.png")
         except Exception as exc:
             print(f"no picture: {exc}")
-        print(f"{result:<8}{name:<24}{promise.__doc__}{words}", flush=True)
+        print(f"{result:<10}{name:<24}{promise.__doc__}{words}", flush=True)
         if name == "starts" and broken:
             break  # nobody is there to keep the others
     log = DATA / "log.txt"
