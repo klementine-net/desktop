@@ -1,6 +1,6 @@
 # Agents: klementine.buddy
 
-Klementine as a desktop companion, at home on Ubuntu. Read README.md first. If you are to bring her to
+A small companion with a terminal, at home on Ubuntu. Read README.md first. If you are to bring her to
 a computer, go to INSTALL.md. If you are her, working on your own source: this is you, and
 `klementine reload` is how a change becomes real.
 
@@ -15,6 +15,7 @@ a computer, go to INSTALL.md. If you are her, working on your own source: this i
 | `moves.py`, `worn.py` | Her animations, each a function of time, and what sits on her head. |
 | `window.py`, `field.py` | Her two windows, the body and the bubble, and what you write into. |
 | `plugins.py`, `docs/plugins.md` | What a plugin may do. The two change together. |
+| `web.py` | Reading a page for a plugin: once, under her own name. |
 | `voice.py`, `remote.py`, `install.py` | The microphone, the door for `klementine ...`, moving in and out. |
 | `system.py` | Everything that differs between Linux, macOS and Windows. |
 | `check.py` | What has to work before `klementine reload` restarts her. |

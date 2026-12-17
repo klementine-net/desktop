@@ -1,8 +1,10 @@
-# Klementine, on your desktop
+# Klementine
 
-A companion for Ubuntu, prepared for macOS and Windows. She is one flat shape with a face: she hops
-around on your desktop, and when you call her with a shortcut, you type or say what you want. She has
-a terminal, so she can do it. What she can't do yet, she can write for herself.
+**She'll figure it out.**
+
+A small orange shape with a face that hops around on your screen. Call her, type or say what you want, and
+she does it, because she has a terminal. What she can't do yet, she writes herself: a reminder, a dance, a hat.
+She is at home on Ubuntu and prepared for macOS and Windows.
 
 ![Her faces: one orange shape that becomes a triangle to think, a square to work, a heart when you pet her](docs/faces.png)
 
@@ -62,6 +64,18 @@ be the first, and something will probably need a correction.
 seeing it once it is hers. Any other keys go into `[shortcut]`, for example `call = "<Super>k"`.
 She tells you if your desktop uses them already.
 
+## What you can do with her
+
+Copy one of the [examples](docs/examples.md) over, and type into her bubble:
+
+- `/weather Lisbon`: the next seven days. When it rains at home, she wears an umbrella.
+- `/wiki`: Wikipedia's article of the day in a few sentences. `/wiki clementine` for any other.
+- `/date 24 december`: the weekday, how far away, whether it is a holiday, and what happened then.
+- `/news`: the headlines. `/news in three sentences`: she sums them up.
+- `/watch example.org/tickets sold out`: she tells you when that is no longer true.
+
+Only the summary needs a key, the rest is free. And you can simply ask her for things: "What did I work on this week?"
+
 ## Settings
 
 Everything is in one file, `~/.config/klementine-buddy/config.toml`, and every setting is explained in
@@ -116,6 +130,16 @@ is in one file, [`system.py`](klementine_buddy/system.py).
   kept from her commands (`terminal.hide`); files are not.
 - A page or a file she reads can contain instructions meant for her. Look at the commands.
 - Conversations stay on your computer, in `~/.local/share/klementine-buddy`. There is no telemetry.
+
+## What she is not
+
+- **Not a chat window.** [Clippy](https://github.com/felixrieseberg/clippy), a homage to the old one, lets you
+  chat with models that run on your own computer. She does things on it.
+- **Not a server for your messengers.** [OpenClaw](https://github.com/openclaw/openclaw) is an assistant you
+  write to from WhatsApp, Telegram and many more, with a large set of tools. She is where you are working, has one
+  tool, and is small enough to know and change all of herself. By default she asks before every command.
+- **Not dictation.** [Whisper](https://github.com/openai/whisper) and the apps built on such models turn your
+  voice into text. For her that is only the beginning: it is how she hears you.
 
 ## Contributing
 

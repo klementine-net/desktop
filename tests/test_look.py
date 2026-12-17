@@ -285,5 +285,19 @@ class Time(unittest.TestCase):
         self.assertAlmostEqual(wave(1, 3), 0)
 
 
+class Words(unittest.TestCase):
+    def test_what_a_model_writes_becomes_markup(self):
+        from klementine_buddy.window import is_markup, markup
+        for text, made in {
+            "**Big** & <small>": "<b>Big</b> &amp; &lt;small&gt;",
+            "- `a*b*`": "• <tt>a*b*</tt>",
+            "[Read on](https://x.org/a?b=1&c=2)": '<a href="https://x.org/a?b=1&amp;c=2">Read on</a>',
+            "[no](javascript:alert)": "[no](javascript:alert)",
+        }.items():
+            self.assertEqual(markup(text), made)
+            self.assertTrue(is_markup(made), made)
+        self.assertFalse(is_markup("<b>open"))
+
+
 if __name__ == "__main__":
     unittest.main()

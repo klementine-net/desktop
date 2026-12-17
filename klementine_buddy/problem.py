@@ -23,12 +23,18 @@ class Problem(Exception):
         "no_shell": "there is no bash her commands can run in",
         "no_shortcut_here": "this desktop has no shortcuts she can set",
         "not_running": "she is not on the desktop",
+        "plugin_failed": "a plugin broke while it worked on this; the report has the traceback",
         "shortcut_taken": "the desktop uses these keys already",
         "voice_failed": "the voice could not be turned into text",
         "voice_key": "there is no key for the voice, or it is not accepted",
         "voice_microphone": "nothing can be recorded",
         "voice_off": "the voice is switched off",
         "voice_silent": "nothing was said",
+        "web_address": "that is not the address of a page",
+        "web_failed": "the site has trouble of its own",
+        "web_missing": "there is no such page",
+        "web_refused": "the site does not let her read it",
+        "web_unreachable": "no connection to the site",
     }
 
     def __init__(self, code: str, detail: str):

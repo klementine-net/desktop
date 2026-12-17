@@ -1,4 +1,4 @@
-# Klementine on your desktop: every setting there is, with its default.
+# Klementine: every setting there is, with its default.
 #
 # Your own copy is ~/.config/klementine-buddy/config.toml. Change it and save: she reads it again
 # at once. A setting you leave out keeps the default below. Nothing here is sent anywhere, except

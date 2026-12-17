@@ -109,6 +109,15 @@ def markup(text: str) -> str:
     return "\n".join(out)
 
 
+def is_markup(made: str) -> bool:
+    """Whether a Gtk.Label can show it. Links are the label's own, Pango knows nothing of them."""
+    try:
+        Pango.parse_markup(re.sub(r"</?a\b[^>]*>", "", made), -1, "\0")
+        return True
+    except GLib.Error:
+        return False
+
+
 def _fit(scroll: Gtk.ScrolledWindow, label: Gtk.Label, most: int) -> None:
     """As high as the text, up to a limit. Left to itself GTK measures it at the wrong width."""
     label.show()
@@ -419,6 +428,7 @@ class Bubble(Gtk.Window):
             self.over.add_overlay(self.hands)
         self.wave.set_size_request(-1, 34 if self.buttons == "inside" else 16)
         if self.view:
+            self._choose_the_edge()
             self._show_parts()
 
     def _on_the_edge(self, _over: Gtk.Overlay, hands: Gtk.Widget, place: Gdk.Rectangle) -> bool:
@@ -524,10 +534,10 @@ class Bubble(Gtk.Window):
         return False
 
     def say(self, text: str) -> None:
-        try:
-            Pango.parse_markup(markup(text), -1, "\0")
-            self.text.set_markup(markup(text))
-        except GLib.Error:
+        made = markup(text)
+        if is_markup(made):
+            self.text.set_markup(made)
+        else:
             self.text.set_text(text)
         self._fit_text()
         if self.view in ("working", "answer", "note", "help", "asking"):

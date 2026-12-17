@@ -4,15 +4,51 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import threading
 import traceback
 from pathlib import Path
 from typing import Any, Callable
 
 from . import face as faces
 from .moves import MOVES, Move, Pose, rehearse
+from .problem import Problem
+from .web import fetch
 from .worn import Worn
 
 EVENTS = ("called", "asked", "ran", "answered", "petted", "slept", "woke")
+
+
+class Work:
+    """Something slow, under way. A command that returns it keeps her waiting for what comes out."""
+
+    def __init__(self, function: Callable[[], Any], then: Callable[[Any], Any] | None, report: Callable[[str], None]):
+        self._function, self._then, self._report = function, then, report
+        self.landed: Callable[[], None] = lambda: None  # called just before `then`
+        self.done: Callable[[Any], None] | None = None  # whoever waits: gets the outcome, or the Problem
+        self.dropped = False  # nobody wants it any more
+
+    def run(self) -> tuple[Any, Exception | None]:
+        """In a thread of its own."""
+        try:
+            return self._function(), None
+        except Exception as exc:
+            return None, exc
+
+    def land(self, outcome: Any, trouble: Exception | None) -> None:
+        """On the main thread again, with what `run` returned."""
+        if self.dropped:
+            return
+        self.landed()
+        if self._then and (trouble is None or self.done is None):
+            try:
+                outcome = self._then(outcome)
+            except Exception as exc:
+                trouble = exc
+        if trouble is not None and not (self.done and isinstance(trouble, Problem)):
+            self._report("".join(traceback.format_exception(trouble, limit=-3)))
+            trouble = Problem("plugin_failed", "That went wrong in one of my plugins. `klementine plugins` says where.")
+        if self.done:
+            self.done(trouble or outcome)
 
 
 class Her:
@@ -30,8 +66,9 @@ class Her:
 
     # What it adds
 
-    def command(self, name: str, function: Callable[[str], str | None], help: str = "") -> None:
-        """"/name some text" in her field calls function("some text"); what it returns she says."""
+    def command(self, name: str, function: Callable[[str], str | Work | None], help: str = "") -> None:
+        """"/name some text" in her bubble calls function("some text"); what it returns she says. With
+        `help` she knows the command too, and runs it as `klementine /name some text`."""
         self.commands[name.lstrip("/")] = (self._guard(function), help)
 
     def menu(self, label: str, function: Callable[[], None]) -> None:
@@ -53,7 +90,7 @@ class Her:
         self._undo.append(self._app.timer(seconds, self._guard(function), again=False))
 
     def at(self, time: str, function: Callable[[], None]) -> None:
-        """Calls the function every day at "HH:MM"."""
+        """Calls the function every day at "HH:MM", or as soon after it as you two are done."""
         self._undo.append(self._app.daily(time, self._guard(function)))
 
     def add_face(self, name: str, shape: str = "circle", **channels: float) -> None:
@@ -103,13 +140,13 @@ class Her:
             raise ValueError('where is "over" or "behind"')
         self._paint(function, self._app.motion.extras, lambda paint: (where, paint))
 
-    def wear(self, function: Callable, width: float, height: float, tilt: float = 0) -> None:
+    def wear(self, function: Callable, width: float, height: float, tilt: float = 0) -> Callable[[], None]:
         """Puts something on her head: function(ctx) paints it standing on (0, 0), `width` wide and `height`
         high (so up is negative). It finds its place on every shape, leaning `tilt` degrees, and follows
-        her a little late."""
-        self._paint(function, self._app.motion.worn, lambda paint: Worn(paint, width, height, tilt))
+        her a little late. Returns what takes it off again."""
+        return self._paint(function, self._app.motion.worn, lambda paint: Worn(paint, width, height, tilt))
 
-    def _paint(self, function: Callable, where: list, entry: Callable[[Callable], Any]) -> None:
+    def _paint(self, function: Callable, where: list, entry: Callable[[Callable], Any]) -> Callable[[], None]:
         def paint(ctx: Any) -> None:
             try:
                 function(ctx)
@@ -118,7 +155,12 @@ class Her:
                 self._report(traceback.format_exc(limit=-3))
         made = entry(paint)
         where.append(made)
-        self._undo.append(lambda: made in where and where.remove(made))
+
+        def undo() -> None:
+            if made in where:
+                where.remove(made)
+        self._undo.append(undo)
+        return undo
 
     def know(self, text: str) -> None:
         """A line for her prompt, from the next conversation on."""
@@ -126,9 +168,10 @@ class Her:
 
     # What it does
 
-    def say(self, text: str, face: str = "") -> None:
-        """Shows a note in her bubble. If she is busy with the person, it waits."""
-        self._app.note(text, face)
+    def say(self, text: str, face: str = "", stays: float | None = None) -> None:
+        """Shows a note in her bubble. If she is busy with the person, it waits. It stays as long as it
+        takes to read, or `stays` seconds; with 0 until it is closed."""
+        self._app.note(text, face, stays=stays)
 
     def ask(self, text: str) -> None:
         """Gives her a task, as if the person had typed it."""
@@ -163,9 +206,18 @@ class Her:
         """Her shape right now, for drawings: `.top`, `.bottom` and the points `.outline`."""
         return self._app.motion.shape
 
-    def background(self, function: Callable[[], Any], then: Callable[[Any], None] | None = None) -> None:
-        """Runs something slow without freezing her, then gives its result to `then`."""
-        self._app.background(self._guard(function), self._guard(then) if then else None)
+    def background(self, function: Callable[[], Any], then: Callable[[Any], Any] | None = None) -> Work:
+        """Runs something slow without freezing her, then gives its result to `then` (None if it failed).
+        A command that returns this keeps her waiting: she says what comes out, or what went wrong."""
+        work = Work(function, then, self._report)
+        self._app.background(work)
+        return work
+
+    def fetch(self, address: str) -> str:
+        """The text at a web address. It waits for the network, so only inside `background`."""
+        if threading.current_thread() is threading.main_thread():
+            raise RuntimeError("her.fetch waits for the network: use it in a function for her.background")
+        return fetch(address)
 
     @property
     def time(self) -> float:
@@ -192,6 +244,10 @@ class Her:
                 self._report(traceback.format_exc(limit=-3))
                 return None
         return guarded
+
+    def tells(self) -> list[str]:
+        """What she should know about this plugin, for her prompt."""
+        return self.knowledge + [f"`klementine /{name}` {help}" for name, (_, help) in self.commands.items() if help]
 
     def leave(self) -> None:
         for undo in reversed(self._undo):

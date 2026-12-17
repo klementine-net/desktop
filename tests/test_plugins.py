@@ -1,6 +1,7 @@
 import os
 import random
 import re
+import threading
 import time
 import unittest
 import unittest.mock
@@ -22,10 +23,27 @@ class App:
     def __init__(self, over=None):
         self.config, self.data = Config(over), data_dir()
         self.motion = Motion(100, {"body": "#ff8432", "ink": "#24231d"}, random.Random(1))
-        self.notes, self.timers = [], []
+        self.notes, self.timers, self.works, self.asked = [], [], [], []
+        self.send = self.asked.append
 
-    def note(self, text, face):
+    def note(self, text, face, stays=None):
         self.notes.append(text)
+
+    def daily(self, time, function):
+        return self.timer(time, function, again=True)
+
+    def background(self, work):
+        """Like the real one: the slow part in another thread, the rest on this one."""
+        self.works.append(work)
+
+    def land(self):
+        """Lets everything that is under way finish."""
+        while self.works:
+            work, out = self.works.pop(0), []
+            thread = threading.Thread(target=lambda: out.extend(work.run()))
+            thread.start()
+            thread.join()
+            work.land(*out)
 
     def timer(self, seconds, function, again):
         entry = (seconds, function)
@@ -145,7 +163,7 @@ class PluginFiles(OwnFolders):
                 self.app.motion.draw(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 100, 100)))
                 self.assertEqual(plugin.trouble, "")
         told = set(re.findall(r"`her\.(\w+)", guide))
-        there = {name for name in dir(Her) if not name.startswith("_")} - {"leave"} | {"name"}
+        there = {name for name in dir(Her) if not name.startswith("_")} - {"leave", "tells"} | {"name"}
         self.assertLessEqual(told, there)
         self.assertLessEqual(there - told - {"name"}, set(), "not in the guide")
         self.assertEqual(set(re.findall(r"^\| `(\w+)`(?:, `\w+`)? \|", guide, re.M)) | {"woke"}, set(EVENTS))

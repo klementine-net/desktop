@@ -14,7 +14,7 @@ from .config import SOURCE, Config, data_dir
 from .problem import Problem
 from .remote import is_there, send
 
-HELP = """Klementine, a companion on your desktop.
+HELP = """Klementine. She'll figure it out.
 
   klementine                  start her, or call her if she is there
   klementine -p "TEXT"        one request right here in the terminal, without her body
@@ -35,6 +35,7 @@ Her body:
 What she runs on:
   klementine ask TEXT         give her a request, as if you had typed it in her bubble
   klementine look FILE        show her an image (she uses this in her own commands)
+  klementine /NAME [TEXT]     a command one of the plugins brings, answered here
   klementine plugins          every plugin, whether it runs, and what is wrong with it
   klementine reload           check her source and restart her into it
   klementine check            only the check
@@ -78,6 +79,8 @@ def _act(arguments: list[str]) -> int:
             if do != "talk":
                 return 0
         send("talk" if do == "talk" else "call")
+    elif do.startswith("/"):
+        print(send("command", wait=60, text=" ".join(arguments)))
     elif do in ("-p", "--print"):
         return _in_the_terminal(text or sys.stdin.read())
     elif do == "say" and rest:

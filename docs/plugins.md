@@ -14,21 +14,22 @@ def setup(her):
 ```
 
 `setup(her)` runs once when the file loads. Everything in `her` works on the main thread, so nothing
-in a plugin may take long: use `her.background` for a download or a slow command.
+in a plugin may take long: use `her.background` for a page or a slow command. In your bubble or in a
+terminal, `klementine /hello you` runs the same command; she does that too, when its `help` tells her about it.
 
 ## What a plugin can add
 
 | Call | What it does |
 | --- | --- |
-| `her.command(name, function, help="")` | `/name some text` in her field calls `function("some text")`. What it returns she says. |
+| `her.command(name, function, help="")` | `/name some text` in her bubble calls `function("some text")`. What it returns she says: a text, or `her.background(...)`, and then she waits for that. `help` goes into her prompt: `"[PLACE]: the weather of the next seven days"`. |
 | `her.menu(label, function)` | An entry in her menu (right-click). |
 | `her.on(event, function)` | Calls the function when something happens, see below. |
 | `her.every(seconds, function)` | Again and again. |
 | `her.after(seconds, function)` | Once, later. |
-| `her.at("HH:MM", function)` | Every day at that time, if the computer is awake within ten minutes of it. |
+| `her.at("HH:MM", function)` | Every day at that time, if the computer is awake within ten minutes of it. While you two are busy it waits. |
 | `her.know(text)` | A line for her prompt, from the next conversation on: how she learns about the plugin. |
 | `her.add_move(name, function, seconds=1.5, idle=False)` | A new animation, or another version of an old one. `idle`: she does it by herself now and then. |
-| `her.wear(function, width, height, tilt=0)` | Puts something on her head. |
+| `her.wear(function, width, height, tilt=0)` | Puts something on her head. Returns a function that takes it off again. |
 | `her.draw(function, where="over")` | Paints on her in every frame, `"over"` or `"behind"`. |
 | `her.add_face(name, shape="circle", **channels)` | A new face, or another version of an old one. |
 | `her.add_shape(name, *parts, soft=0, eyes=-6)` | A new shape for her faces. |
@@ -46,18 +47,46 @@ in a plugin may take long: use `her.background` for a download or a slow command
 
 | Call | What it does |
 | --- | --- |
-| `her.say(text, face="")` | A note in her bubble. It waits while you two are busy. |
-| `her.ask(text)` | Gives her a request, as if you had typed it. It costs what a request costs. |
+| `her.say(text, face="", stays=None)` | A note in her bubble. It waits while you two are busy, and stays as long as it takes to read, or `stays` seconds; with 0 until you close it. |
+| `her.ask(text)` | Gives her a request, as if you had typed it. It costs what a request costs. `her.ask("/weather")` runs a command and costs nothing. |
 | `her.face(name, seconds=2.5)` | Makes a face for a while. |
 | `her.move(name)` | Does one of her moves, or one of yours. |
 | `her.hop(x=None)`, `her.roll(x=None)` | Goes somewhere near, or to this pixel of the screen's width. |
 | `her.bounce(times=1)` | Hops on the spot, lower every time. |
 | `her.burst(kind="spark", count=6)` | Lets some `spark`, `heart`, `note` or `drop` fly. |
 | `her.background(function, then=None)` | Runs something slow, then gives its result to `then` on the main thread. |
+| `her.fetch(address)` | The text at a web address, only inside `her.background`. She reads it once, under her own name. |
 
 And what it can look at: `her.settings` is its table `[plugin.<file name>]` in `config.toml` (a change
 there loads all plugins again), `her.folder` a folder of its own for what it wants to keep,
 `her.time` the seconds she has been up, `her.outline` her shape right now.
+
+## Something from the web
+
+`her.fetch` waits for the network, so it belongs into `her.background`. When a command returns that, you
+see her looking it up, *Stop* works, and what comes out is her answer. If the page can't be read, she says
+why, and your function needs no words for it.
+
+```python
+"""/joke: one from icanhazdadjoke.com."""
+
+import json
+
+
+def setup(her):
+    def joke():
+        page = her.fetch("https://icanhazdadjoke.com/slack")
+        return json.loads(page)["attachments"][0]["text"]
+
+    her.command("joke", lambda text: her.background(joke), "a short joke")
+```
+
+`her.at("08:00", lambda: her.ask("/joke"))` in `setup` would make it one every morning. To tell one problem
+from another, catch `Problem` from `klementine_buddy.problem` and look at its `code`: `web_missing`,
+`web_refused`, `web_unreachable`, `web_failed`, `web_address`.
+
+**What you fetch was written by somebody else.** Show it, or let her read it through a command as `/news`
+does, but don't put it into `her.ask`: there it would count as your words.
 
 ## Animations
 
@@ -191,7 +220,8 @@ def setup(her):
 
 ## Examples
 
-In [`examples/plugins`](../examples/plugins): a party hat, disco, answers read aloud, a reminder to drink.
+In [`examples/plugins`](../examples/plugins): the weather, Wikipedia, dates, the news, a page she keeps an eye
+on ([what they do](examples.md)), and a party hat, disco, answers read aloud, a reminder to drink.
 Copy one into the folder to try it. Or ask her: "remind me to stretch every hour" is a plugin she can
 write herself.
 

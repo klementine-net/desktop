@@ -29,13 +29,14 @@ from .moves import MOVES  # noqa: E402
 from .harness import Harness, Person, explain  # noqa: E402
 from .models import Cancelled  # noqa: E402
 from .motion import Motion  # noqa: E402
-from .plugins import Plugins  # noqa: E402
+from .plugins import Plugins, Work  # noqa: E402
 from .problem import Problem  # noqa: E402
 from .remote import Ears  # noqa: E402
 from .window import Body, Bubble  # noqa: E402
 
 RELOAD = 75  # the exit code that asks the launcher to start her again
-NOTE_STAYS = 12  # seconds
+NOTE_STAYS = 12  # seconds, or longer when there is more to read
+READS = 15  # characters a second
 YAWNS = 2.2  # seconds from the yawn to sleep
 
 
@@ -89,7 +90,8 @@ class Desk(Person):
 
 class App:
     """`doing` is what she is busy with, exactly one of: "nothing", "listening" (the microphone is
-    on), "hearing" (it is off, and the last words become text), "turn" (she works on a request)."""
+    on), "hearing" (it is off, and the last words become text), "turn" (she works on a request),
+    "fetching" (a plugin's command looks something up for you)."""
 
     def __init__(self) -> None:
         self.data = data_dir()
@@ -109,11 +111,12 @@ class App:
         self.doing = "nothing"
         self.person: Desk | None = None
         self.recorder: voice.Recorder | None = None
+        self._work: Work | None = None  # what a command is fetching
         self.code = 0
         self._words, self._fresh, self._showing = "", True, 0
         self._waiting: list[str] = []  # requests that came while she was busy
         self._send_next = False  # you pressed Enter while she was still listening
-        self._notes: list[tuple[str, str, str]] = []  # about what, the text, the face
+        self._notes: list[tuple[str, str, str, float]] = []  # about what, the text, the face, how long
         self._noted = ""  # what the note in the bubble is about
         self._action: Callable[[], None] = lambda: None
         self._hide_at = 0.0
@@ -271,29 +274,31 @@ class App:
         return undo
 
     def daily(self, at: str, function: Callable[[], None]) -> Callable[[], None]:
-        """Calls it every day at "HH:MM", also after the computer slept through a timer."""
+        """Calls it every day at "HH:MM", also after the computer slept through a timer. While you two
+        are busy it waits, but not longer than ten minutes."""
         hour, minute = (int(part) for part in at.split(":"))
 
         def following(now: datetime.datetime) -> datetime.datetime:
             today = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
             return today if today > now else today + datetime.timedelta(days=1)
-        goal = [following(datetime.datetime.now())]
+        goal, polite = following(datetime.datetime.now()), False
 
         def look() -> None:
+            nonlocal goal, polite
             now = datetime.datetime.now()
-            if now >= goal[0]:
-                late = now - goal[0]
-                goal[0] = following(now)
-                if late < datetime.timedelta(minutes=10):
-                    function()
+            if now < goal:
+                return
+            in_time = now - goal < datetime.timedelta(minutes=10)
+            if in_time and (self.doing != "nothing" or self.bubble.get_visible()):
+                polite = True
+                return
+            goal, waited, polite = following(now), polite, False
+            if in_time or waited:
+                function()
         return self.timer(5, look, again=True)
 
-    def background(self, function: Callable[[], Any], then: Callable[[Any], None] | None = None) -> None:
-        def run() -> None:
-            result = function()
-            if then:
-                on_main(then, result)
-        threading.Thread(target=run, daemon=True).start()
+    def background(self, work: Work) -> None:
+        threading.Thread(target=lambda: on_main(work.land, *work.run()), daemon=True).start()
 
     # ---- you and her ---------------------------------------------------------------------------
 
@@ -376,6 +381,11 @@ class App:
         elif self.person:
             self.harness.cancel.throw()
             self.person.answers.put("no")
+        elif self._work:
+            self._work.dropped = True
+            self._fetched()
+            self._answered("Stopped.", quietly=True)
+            self._go_on()
 
     def _left(self) -> None:
         """You went on in another window: an empty field and the menu go away by themselves."""
@@ -430,13 +440,44 @@ class App:
             command = self.plugins.command(name)
             if command:
                 answer = command(rest.strip())
-                return self._answered(str(answer)) if answer else self.close_bubble()
+                if isinstance(answer, Work):
+                    self._wait_for(answer, text)
+                elif answer:
+                    self._answered(str(answer))
+                elif self.doing == "nothing":  # it may have asked her something
+                    self.close_bubble()
+                return
         self.plugins.emit("asked", text)
-        self.harness.knows = [line for her in self.plugins.running for line in her.knowledge]
+        self.harness.knows = [line for her in self.plugins.running for line in her.tells()]
         self.doing, self.person, self._hide_at = "turn", Desk(self), 0
         self.bubble.show_view("working", status="Thinking")
         self.motion.set_mood("thinking")
         threading.Thread(target=self._turn, args=(text, self.person), daemon=True).start()
+
+    def _wait_for(self, work: Work, text: str) -> None:
+        """A command fetches something, and you see that she is at it."""
+        self.doing, self._work, self._hide_at = "fetching", work, 0
+        self.bubble.show_view("working", status="Looking it up")
+        self.motion.set_mood("running")
+
+        def done(outcome: Any) -> None:
+            if isinstance(outcome, Problem):
+                self._trouble(outcome, text)
+            elif outcome:
+                self._answered(str(outcome))
+            elif self.doing == "nothing":
+                self.close_bubble()
+            self._go_on()
+        work.landed, work.done = self._fetched, done
+
+    def _fetched(self) -> None:
+        self.doing, self._work = "nothing", None
+        self.motion.set_mood("resting")
+
+    def _go_on(self) -> None:
+        """With what came in while she was busy."""
+        if self._waiting and self.doing == "nothing":
+            self.send(self._waiting.pop(0))
 
     def _turn(self, text: str, person: Desk) -> None:
         try:
@@ -503,8 +544,8 @@ class App:
         if self._reload_wanted:
             self._reload_wanted = False
             GLib.timeout_add(1500, lambda: self.reload() and False)
-        elif self._waiting:
-            self.send(self._waiting.pop(0))
+        else:
+            self._go_on()
 
     def _answered(self, text: str, quietly: bool = False) -> None:
         if quietly and not self.bubble.get_visible():
@@ -627,12 +668,12 @@ class App:
 
     # ---- what she says by herself --------------------------------------------------------------
 
-    def note(self, text: str, face: str = "", about: str = "") -> None:
+    def note(self, text: str, face: str = "", about: str = "", stays: float | None = None) -> None:
         """A word from her that wants no answer. It waits until you two are done. A newer one about
-        the same thing takes the place of an older one."""
+        the same thing takes the place of an older one. With `stays` 0 it is there until you close it."""
         if about:
             self.forget(about)
-        self._notes.append((about, text, face))
+        self._notes.append((about, text, face, max(NOTE_STAYS, len(text) / READS) if stays is None else stays))
         if self.doing == "nothing" and not self.bubble.get_visible():
             self._say_next_note()
 
@@ -645,7 +686,7 @@ class App:
     def _say_next_note(self) -> None:
         if not self._notes:
             return
-        self._noted, text, face = self._notes.pop(0)
+        self._noted, text, face, stays = self._notes.pop(0)
         self.wake()
         if face in FACES:
             self.motion.show(face, 3)
@@ -653,7 +694,7 @@ class App:
         self.motion.bounce()
         self.bubble.show_view("note", text=text)
         self._open(with_keyboard=False)
-        self._hide_at = time.monotonic() + NOTE_STAYS
+        self._hide_at = time.monotonic() + stays if stays else 0
 
     def _greet(self, trouble: Problem | None) -> None:
         fallback = os.environ.get("KLEMENTINE_FALLBACK")
@@ -770,6 +811,8 @@ class App:
 
     def _remote(self, request: dict) -> str:
         do = request.get("do")
+        if do == "command":
+            return self._command_from_outside(str(request["text"]))
         acts: dict[str, Callable[[], Any]] = {
             "hello": lambda: "",
             "call": self.call,
@@ -789,8 +832,29 @@ class App:
             "quit": lambda: GLib.timeout_add(100, lambda: self.quit() or False) and "",
         }
         if do not in acts:
-            raise Problem("bad_command", f"I don't know {do!r}. There are {', '.join(acts)}.")
+            raise Problem("bad_command", f"I don't know {do!r}. There are {', '.join(acts)}, command.")
         return str(wait_for_main(acts[do]) or "")
+
+    def _command_from_outside(self, text: str) -> str:
+        """A plugin's command for a terminal, hers or yours: the answer goes there, not into the bubble."""
+        done: queue.Queue = queue.Queue()
+
+        def start() -> None:
+            name, _, rest = text.lstrip("/").partition(" ")
+            command = self.plugins.command(name)
+            if not command:
+                there = ", ".join(f"/{name}" for her in self.plugins.running for name in her.commands)
+                raise Problem("bad_command", f"No plugin has a command /{name}. There are {there or 'none yet'}.")
+            answer = command(rest.strip())
+            if isinstance(answer, Work):
+                answer.done = done.put
+            else:
+                done.put(answer)
+        wait_for_main(start)
+        outcome = done.get(timeout=55)
+        if isinstance(outcome, Problem):
+            raise outcome
+        return str(outcome or "")
 
     def _asked_from_outside(self, text: str) -> None:
         if self.doing == "nothing" and not self.bubble.get_visible():
