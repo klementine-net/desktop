@@ -5,8 +5,8 @@ computer. If you are a person: open this folder with your agent and say
 
 > Read INSTALL.md and bring Klementine to this computer.
 
-On Ubuntu, macOS and Windows you need no agent: [README.md](README.md#start) has the way in, and she asks the rest herself.
-This page is for when that went wrong, and for every other system.
+On Ubuntu, macOS and Windows you need no agent: [README.md](README.md#start) has the way in, and she does the rest herself.
+This page is for when something went wrong, and for every other system.
 
 ## What has to be true at the end
 
