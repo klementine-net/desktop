@@ -102,6 +102,27 @@ class Elsewhere(OwnFolders):
         self.on("windows")
         self.assertEqual(system.around_bash({"PATH": "x"}, Path("/her"))["HOME"], str(Path.home()))
 
+    def test_windows_gives_bash_her_path_also_when_a_shell_of_msys2_started_her(self):
+        self.on("windows")
+        self.assertNotIn("ORIGINAL_PATH", system.around_bash({"PATH": "x", "ORIGINAL_PATH": "y"}, Path("/her")))
+
+    def test_windows_stops_a_whole_job_and_without_one_goes_by_the_parents(self):
+        self.on("windows")
+        process, kernel = mock.Mock(spec=["pid", "_handle"], pid=7, _handle=8), mock.Mock()
+        with mock.patch("ctypes.WinDLL", lambda _name: kernel, create=True), \
+                mock.patch.object(subprocess, "Handle", int, create=True), mock.patch.object(subprocess, "run") as run:
+            kernel.CreateJobObjectW.return_value = 5
+            kernel.AssignProcessToJobObject.return_value = 0  # Windows says no
+            system.keep_together(process)
+            system.end(process)
+            self.assertEqual(run.call_args.args[0][0], "taskkill")
+            kernel.AssignProcessToJobObject.return_value = 1
+            system.keep_together(process)
+            system.end(process)
+        kernel.AssignProcessToJobObject.assert_called_with(5, 8)
+        self.assertEqual(kernel.TerminateJobObject.call_args.args[0].value, 5)
+        self.assertEqual(run.call_count, 1)
+
     def test_the_door_lies_among_her_own_files_where_there_is_no_run_folder(self):
         del os.environ["XDG_RUNTIME_DIR"]
         self.on("mac")

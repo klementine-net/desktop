@@ -89,7 +89,8 @@ def _tried(code: str, look: Callable[[], str]) -> Line:
 def _own_folders() -> Iterator[Path]:
     names = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR")
     before = {name: os.environ.get(name) for name in names}
-    with tempfile.TemporaryDirectory(prefix="klementine-") as folder:
+    # On Windows a file that is still in use cannot be deleted. That is for `_stop` to say, not for the end to fail on.
+    with tempfile.TemporaryDirectory(prefix="klementine-", ignore_cleanup_errors=True) as folder:
         os.environ.update({name: folder for name in names})
         try:
             yield Path(folder)
@@ -124,6 +125,8 @@ def _stop(folder: Path) -> str:
     time.sleep(3)
     if late.exists():
         raise RuntimeError("What the command had started went on after the stop.")
+    for output in (folder / "harness/outputs").iterdir():
+        output.unlink()  # on Windows this fails while something the command had started still writes into it
     return "a command and its children are gone"
 
 

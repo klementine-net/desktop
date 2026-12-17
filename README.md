@@ -16,7 +16,7 @@ another refunded. Only the waiting is shortened.* [Three more](docs/examples.md#
 > Early development. So far she has lived on a test desktop (GNOME 46): with scripted answers, a generated voice, and
 > [a few real jobs](docs/examples.md#what-she-did-when-asked), for which a Claude model answered her through files
 > instead of over the network. Not yet tried: everyday use, a key of your own, a real microphone. On macOS and Windows
-> she has never run ([what that means](#on-a-mac-on-windows-or-anywhere-else)). She runs commands
+> she has only started on GitHub's test computers ([what that means](#on-a-mac-on-windows-or-anywhere-else)). She runs commands
 > on your computer with your rights. By default she tells you what each one does, and waits.
 
 ## Start
@@ -117,8 +117,8 @@ and say:
 
 [INSTALL.md](INSTALL.md) tells it what she needs, what has to be true at the end, what it has to ask
 you first, and where to put something right. `klementine doctor` tries out on your computer what she
-needs from it. The parts for macOS and Windows are written, but nobody has started them yet: you would
-be the first, and something will probably need a correction.
+needs from it. On macOS and Windows only GitHub's test computers have done that so far, and nobody has seen
+her there: you would be the first, and something will probably need a correction.
 
 ## How she works
 
@@ -179,7 +179,7 @@ What comes next, roughly in this order:
    she can look up a train on [bahn.de](https://www.bahn.de): pick the day, compare the connections, show you the
    best one. She stops before anything is bought or sent: that part is yours.
 4. **A safe mode.** Folders she stays in, things she never does, and commands that run closed off from the rest.
-5. **Mac and Windows.** The code is there; it needs people who try it.
+5. **Mac and Windows.** She starts there; now it needs people who try her.
 
 Missing something? [Say so](https://github.com/klementine-net/desktop/issues).
 

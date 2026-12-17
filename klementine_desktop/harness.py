@@ -196,6 +196,7 @@ class Harness:
             process = subprocess.Popen(
                 [system.bash(), "-lc", command], cwd=Path(self.config["terminal"]["folder"]).expanduser(), env=env,
                 stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT, **system.apart())
+            system.keep_together(process)
             self.cancel.while_running(lambda: system.end(process))
             try:
                 code: int | None = process.wait(timeout)

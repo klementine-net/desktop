@@ -1,8 +1,8 @@
 """Everything that is different from one system to the next. The rest of her is the same code everywhere.
 
 She lives on Linux, where all of this is in use. What says "mac" or "windows" was written from the
-source of GTK and the manuals of the two systems, and only rehearsed on Linux: it has never run on a
-real one. `klementine doctor` finds out what is true on yours; INSTALL.md says what to do about it.
+source of GTK and the manuals of the two systems. GitHub's computers run `klementine doctor` on both, but
+nobody has seen her there. The doctor finds out what is true on yours; INSTALL.md says what to do about it.
 Corrections belong here.
 """
 
@@ -72,9 +72,25 @@ def take_keyboard(window: Gtk.Window) -> None:
         window.get_window().focus(GdkX11.x11_get_server_time(window.get_window()))
     else:
         from gi.repository import Gdk
+        if NAME == "mac":
+            _become_the_active_app()
         window.present()
         window.get_window().raise_()  # on Windows this is what asks for the foreground
         window.get_window().focus(Gdk.CURRENT_TIME)
+
+
+def _become_the_active_app() -> None:
+    """On a Mac the keyboard belongs to an app, then to one of its windows, and GTK only sees to the window."""
+    import ctypes
+    import ctypes.util
+    cocoa, address = ctypes.CDLL(ctypes.util.find_library("objc")), ctypes.c_void_p
+    cocoa.objc_getClass.restype = cocoa.sel_registerName.restype = address
+    cocoa.objc_getClass.argtypes = cocoa.sel_registerName.argtypes = [ctypes.c_char_p]
+    # One function for every message, so each kind of message needs its own description of it.
+    ask = ctypes.CFUNCTYPE(address, address, address)(("objc_msgSend", cocoa))
+    tell = ctypes.CFUNCTYPE(None, address, address, ctypes.c_bool)(("objc_msgSend", cocoa))
+    app = ask(cocoa.objc_getClass(b"NSApplication"), cocoa.sel_registerName(b"sharedApplication"))
+    tell(app, cocoa.sel_registerName(b"activateIgnoringOtherApps:"), True)
 
 
 def prefers_dark() -> bool:
@@ -124,8 +140,32 @@ def quietly() -> dict[str, Any]:
     return {"creationflags": _NO_CONSOLE} if NAME == "windows" else {}
 
 
+def keep_together(process: subprocess.Popen) -> None:
+    """Right after a program was started with `apart()`: whatever it starts stays with it, so that `end` finds it."""
+    if NAME != "windows":
+        return  # there the new session does it
+    # Bash starts a program through a helper that is gone at once, and then nobody is its parent any more.
+    # A job keeps them all. It has no limits, so what is left running after a command goes on.
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32")  # type: ignore[attr-defined]
+    kernel.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    kernel.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    job = kernel.CreateJobObjectW(None, None)
+    if job:
+        process.job = subprocess.Handle(job)  # type: ignore[attr-defined]  closes itself with the process object
+        if not kernel.AssignProcessToJobObject(job, int(process._handle)):  # type: ignore[attr-defined]
+            del process.job  # type: ignore[attr-defined]
+
+
 def end(process: subprocess.Popen) -> None:
     """Ends a program that was started with `apart()`, and everything it started."""
+    if NAME == "windows" and hasattr(process, "job"):
+        import ctypes
+        from ctypes import wintypes
+        ctypes.WinDLL("kernel32").TerminateJobObject(wintypes.HANDLE(int(process.job)), 1)  # type: ignore[attr-defined]
+        return
     if NAME == "windows":
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, **quietly())
         return
@@ -162,6 +202,7 @@ def around_bash(environment: dict[str, str], own: Path) -> dict[str, str]:
     """What the shell has to find in its environment; `own` is the folder with her own command."""
     changed = {**environment, "PATH": os.pathsep.join([*_paths(environment), str(own)])}
     if NAME == "windows":  # without these, MSYS2 forgets the PATH, the folder and where home is
+        changed.pop("ORIGINAL_PATH", None)  # from a shell of MSYS2 she was started in: it would count instead of this PATH
         changed.update(MSYSTEM="UCRT64", MSYS2_PATH_TYPE="inherit", CHERE_INVOKING="1", HOME=str(Path.home()))
     return changed
 

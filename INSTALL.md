@@ -11,13 +11,18 @@ On Ubuntu 24.04 you need no agent: `./klementine`, and she asks the rest herself
 
 | | Linux with GNOME | macOS | Windows |
 | --- | --- | --- | --- |
-| Her body, the moves, the bubble | tested | never run | never run |
-| Commands, Stop, plugins, her own source | tested | never run | never run |
-| `klementine ...` from a terminal | tested | never run | never run |
+| Her body, the moves, the bubble | tested | doctor only | doctor only |
+| Commands, Stop | tested | doctor only | doctor only |
+| Plugins, her own source | tested | never run | never run |
+| `klementine ...` from a terminal | tested | doctor only | doctor only |
 | Listening | tested with a generated voice | never run | never run |
 | Starts with the desktop | tested | never run | never run |
 | Sets her own shortcut | tested | not there: by hand, see below | not there: by hand, see below |
 | An entry among the apps | tested | not there | not there |
+
+"Doctor only" means: GitHub's computers run `klementine doctor` there for every new version, and nobody has
+seen her. What it found last is in the step of that name in the newest
+[check](https://github.com/klementine-net/desktop/actions/workflows/check.yml).
 
 "Never run" means: the code is there, written from GTK's source and the manuals of the two systems. It
 was rehearsed on Linux, with stand-ins for what belongs to macOS and Windows, so it has no slips of the
@@ -130,10 +135,10 @@ What GTK 3.24's source says, so that you need not look it up:
 | `seen`: clicks beside her | GTK's input shape does nothing here. It depends on macOS letting clicks through fully transparent pixels. | GTK answers "nobody is here" outside her shape. |
 | `seen`: in front | Only one level above normal windows. | Set as topmost when shown. |
 | `display` | Every window can be transparent. | Only windows without decoration, which hers are, and not with `GDK_WIN32_LAYERED=0`. |
-| `keyboard` | The likeliest to fail: GTK makes the window the key window but does not bring the *app* to the front, so a call from a shortcut may open a field nobody can type in. The app would have to be activated first (`take_keyboard`). | Windows may refuse the foreground to a program that was not used last (`take_keyboard`). |
+| `keyboard` | GTK makes the window the key window but does not bring the *app* to the front, so nobody could type in the field. She activates the app first (`_become_the_active_app`); macOS may still refuse that to an app the person has not used. | Windows may refuse the foreground to a program that was not used last (`take_keyboard`). |
 | `modest` | GTK refuses the keyboard for her body. | The same, also when she is clicked. |
-| `stop` | As on Linux. | `taskkill /T` follows parents; what bash has detached may survive (`end`). |
-| `shell` | Apple's bash 3.2, with Homebrew added to the `PATH`. | The bash of the MSYS2 her Python lives in, never WSL's (`bash`). |
+| `stop` | As on Linux. | A job keeps everything a command starts (`keep_together`). `taskkill /T` alone follows parents and misses what bash has started. |
+| `shell` | Apple's bash 3.2, with Homebrew added to the `PATH`. | The bash of the MSYS2 her Python lives in, never WSL's (`bash`). `klementine: command not found` means the `PATH` did not arrive (`around_bash`). |
 | `ears` | Perfect silence means the permission is missing: System Settings, Privacy & Security, Microphone, for the program that started her. | Windows' default input. |
 
 On macOS she also has an icon in the Dock, and stays on the Space she was started on.

@@ -3,7 +3,7 @@ among the apps and the shortcut. Every step can run again without harm, and `uni
 it back.
 
 `_places` says what there is on each system and `_contents` what is in it. The Mac and Windows ones
-have never run, see system.py.
+have never run on a real one, see system.py.
 """
 
 from __future__ import annotations
