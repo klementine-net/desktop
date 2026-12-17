@@ -41,6 +41,48 @@ class Looking(unittest.TestCase):
             self.assertLessEqual(set(values) - {"shape"}, set(face.REST), name)
 
 
+class Eyes(unittest.TestCase):
+    #: One eye of the Klementine app at rest, as its `eyePath` writes it: "M -3.24 -22 L 3.24 -22 Q 18.36 -22 ..."
+    APP = [(-3.24, -22), (3.24, -22), [(18.36, -22), (18.36, -6.88)], (18.36, 15.2), [(18.36, 22), (11.56, 14.03)],
+           [(0, 3.57), (-11.56, 14.03)], [(-18.36, 22), (-18.36, 15.2)], (-18.36, -6.88), [(-18.36, -22), (-3.24, -22)]]
+
+    def eye(self, side=1, blink=0.0, **channels):
+        def draw(ctx):
+            ctx.translate(200, 200)
+            face._eye(ctx, {**face.REST, **channels}, side, blink)
+        return set(painted(draw))
+
+    def test_are_those_of_the_app(self):
+        def app(ctx):
+            ctx.translate(200, 200)
+            ctx.scale(1.12, 1.12)
+            at = self.APP[0]
+            for step in self.APP:
+                if isinstance(step, list):
+                    face._curve(ctx, at, *step)
+                else:
+                    ctx.line_to(*step)
+                at = step[-1] if isinstance(step, list) else step
+            ctx.fill()
+        theirs, hers = set(painted(app)), self.eye()
+        self.assertLess(len(theirs ^ hers), 0.03 * len(theirs))
+
+    def test_something_of_them_is_always_there_and_never_far_away(self):
+        chance = random.Random(4)
+        for _ in range(400):
+            channels = {"eye_open": chance.uniform(0, 1.4), "eye_size": chance.uniform(0.8, 1.2), "smile": chance.uniform(-1, 1),
+                        "slant": chance.uniform(-1, 1), "brow": chance.uniform(-1, 1), "arch": chance.choice((0, chance.uniform(-1.1, 1.1))),
+                        "wink": chance.choice((0, chance.uniform(0, 1.1)))}
+            spots = self.eye(chance.choice((-1, 1)), chance.choice((0, 1, chance.random())), **channels)
+            self.assertGreater(len(spots), 80, channels)
+            self.assertTrue(all(abs(x - 200) < 34 and abs(y - 200) < 50 for x, y in spots), channels)
+
+    def test_shut_is_a_line_also_when_she_smiles(self):
+        for channels in ({"eye_open": 0.06}, {"blink": 1}, {"eye_open": 1.3, "blink": 1}):
+            rows = {y for _, y in self.eye(**channels)}
+            self.assertLessEqual(len(rows), 7, channels)
+
+
 class Moving(unittest.TestCase):
     def her(self):
         her = Motion(100, COLOURS, random.Random(1))

@@ -36,7 +36,7 @@ terminal, `klementine /hello you` runs the same command; she does that too, when
 | `her.wear(function, width, height, tilt=0, reach=0)` | Puts something on her head. Returns a function that takes it off again. |
 | `her.draw(function, where="over")` | Paints on her in every frame, `"over"` or `"behind"`. |
 | `her.add_face(name, shape="circle", **channels)` | A new face, or another version of an old one. |
-| `her.add_shape(name, *parts, soft=0, eyes=-6)` | A new shape for her faces. |
+| `her.add_shape(name, *parts, soft=0, eyes=-25)` | A new shape for her faces. |
 
 | Event | When | The function gets |
 | --- | --- | --- |
@@ -192,11 +192,11 @@ def setup(her):
     def glasses(ctx):
         eyes = 320 - her.outline.bottom + her.outline.eyes
         ctx.set_line_width(6)
-        for x in (157, 243):
+        for x in (160, 240):
             ctx.new_sub_path()
             ctx.arc(x, eyes, 34, 0, 6.2832)
-        ctx.move_to(191, eyes)
-        ctx.line_to(209, eyes)
+        ctx.move_to(194, eyes)
+        ctx.line_to(206, eyes)
         ctx.stroke()
 
     her.draw(glasses)

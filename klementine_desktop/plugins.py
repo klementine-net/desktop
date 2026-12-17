@@ -104,7 +104,7 @@ class Her:
             raise ValueError(f"no such shape: {shape}. There are {', '.join(faces.SHAPES)}")
         self._put(faces.FACES, name, {"shape": shape, **channels})
 
-    def add_shape(self, name: str, *parts: list[tuple[float, float, float]], soft: float = 0, eyes: float = -6) -> None:
+    def add_shape(self, name: str, *parts: list[tuple[float, float, float]], soft: float = 0, eyes: float = -25) -> None:
         """A new shape for her faces, from discs (x, y, radius); see face.build."""
         self._put(faces.SHAPES, name, faces.build(*parts, soft=soft, eyes=eyes))
 
