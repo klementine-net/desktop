@@ -121,12 +121,8 @@ What GTK 3.24's source says and the test computers have shown, so that you need 
 | `shell` | Apple's bash 3.2, with Homebrew added to the `PATH`. | The bash of the MSYS2 her Python lives in, never WSL's (`bash`). `klementine: command not found` means the `PATH` did not arrive (`around_bash`). |
 | `ears` | Perfect silence means the permission is missing: System Settings, Privacy & Security, Microphone, for the program that started her. | Windows' default input. |
 
-On GNOME with Wayland two things come from GNOME and not from her:
-
-- **She looks blurry.** With "Fractional Scaling" on, GNOME lets X11 programs draw at 100% and enlarges the picture. At 100% or
-  200% you can switch it off in Settings, Displays: the size stays, and she is sharp.
-- **She looks at the pointer only when it is over her.** GNOME tells an X11 program where the pointer is only over X11 windows,
-  and most are Wayland windows by now. On macOS, Windows and X11 she sees it from four times her own width away.
+**She looks blurry**, on GNOME with Wayland: with "Fractional Scaling" on, GNOME lets X11 programs draw at 100% and enlarges the
+picture. At 100% or 200% switch it off in Settings, Displays, and start her again: the size stays, and she is sharp.
 
 Stay with Python's standard library and GTK where you can: she has to be able to change herself
 without installing anything.

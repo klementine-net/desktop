@@ -56,8 +56,9 @@ For her newest version, `git pull` in her folder and `klementine reload`.
 - **A click** on her opens and closes the bubble, a **right-click** opens the same menu. Drag her anywhere.
   Stroke her with the pointer and see.
 - **Hide**, in the same menu, takes her off the screen. Her face stays in the tray, with *Show* behind it, and the
-  shortcut brings her back too. Windows keeps new faces behind the `^` in the taskbar until you drag them out. Reminders and whatever she is doing go on: she comes out to tell you, and goes back when
-  you close her bubble. With `disappear_after = 10` under `[behaviour]` she hides by herself after ten minutes of sleep.
+  shortcut brings her back too. Windows keeps new faces behind the `^` in the taskbar until you drag them out. Reminders
+  and whatever she is doing go on: she comes out to tell you, and goes back when you close her bubble. With
+  `disappear_after = 10` under `[behaviour]` she hides by herself after ten minutes of sleep.
 - **Before a command** she says in plain words what it does. *Yes* allows this one, *Yes to all* the rest of
   this request, *No* tells her to find another way. "Show the command" opens the command itself. If you always
   want to see it, set `show = "command"` under `[terminal]`.
