@@ -27,16 +27,26 @@ from .face import rgb  # noqa: E402
 from .field import Draft, Hands, Wave  # noqa: E402
 from .motion import Motion  # noqa: E402
 
-WIDTH = 344
-HEIGHT = 460  # the tallest the bubble gets; its card takes what it needs
 MARGIN = 2  # for the hairline around the card
 RADIUS = 18
 TAIL = 10
 BREATHS = 12  # frames a second while nothing but her breath moves
 PADDING = 14
-INSIDE = WIDTH - 2 * (MARGIN + PADDING)
-TEXT_HEIGHT, WHY_HEIGHT, COMMAND_HEIGHT, DRAFT_HEIGHT = 280, 130, 170, 190  # before they scroll
 OVER = 12  # how far the buttons hang over the bubble's edge
+
+
+def _room(text: float = 1.0, screen: float = math.inf) -> None:
+    """Gives the bubble its size: as much larger as the person's `text` is, and not higher than the `screen` allows."""
+    global WIDTH, HEIGHT, INSIDE, TEXT_HEIGHT, WHY_HEIGHT, COMMAND_HEIGHT, DRAFT_HEIGHT
+    wide = max(1.0, min(text, 2.0))
+    high = max(1.0, min(wide, (screen - 160) / 460))
+    WIDTH = round(344 * wide)
+    HEIGHT = round(460 * high)  # the tallest the bubble gets; its card takes what it needs
+    INSIDE = WIDTH - 2 * (MARGIN + PADDING)
+    TEXT_HEIGHT, WHY_HEIGHT, COMMAND_HEIGHT, DRAFT_HEIGHT = (round(h * high) for h in (280, 130, 170, 190))  # before they scroll
+
+
+_room()
 
 # Flat: one hairline and no shadow. The accent is what you press, and where you type.
 LIGHT = dict(card="#fffdf9", ink="#24231d", quiet="#6b675c", line="#d8cfbf", field="#f3ede2", accent="#ff8432")
@@ -314,6 +324,8 @@ class Bubble(Gtk.Window):
     def __init__(self, name: str, theme: str, buttons: str = "inside"):
         super().__init__(title=name, type_hint=system.kind_of_window())
         _transparent(self)
+        dpi, monitor = Gtk.Settings.get_default().props.gtk_xft_dpi, self.get_display().get_monitor(0)
+        _room(dpi / 1024 / 96 if dpi > 0 else 1.0, monitor.get_workarea().height if monitor else math.inf)
         self.view = ""
         self._beside: tuple[Motion, Gdk.Rectangle] | None = None
         self.below = False  # whether it hangs under her, when there is no room above

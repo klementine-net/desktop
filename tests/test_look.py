@@ -305,6 +305,15 @@ class Words(unittest.TestCase):
             self.assertTrue(is_markup(made), made)
         self.assertFalse(is_markup("<b>open"))
 
+    def test_the_bubble_grows_with_the_persons_text_and_not_out_of_the_screen(self):
+        from klementine_buddy import window
+        self.addCleanup(window._room)
+        for text, screen, size in ((1, 1000, (344, 460)), (0.8, 1000, (344, 460)), (1.5, 1000, (516, 690)),
+                                   (1.5, 700, (516, 540)), (1.5, 400, (516, 460)), (4, 2000, (688, 920))):
+            window._room(text, screen)
+            self.assertEqual((window.WIDTH, window.HEIGHT), size, (text, screen))
+            self.assertLess(window.INSIDE, window.WIDTH)
+
 
 if __name__ == "__main__":
     unittest.main()
