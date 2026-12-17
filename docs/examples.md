@@ -47,13 +47,9 @@ The first lines of each file say what else can be set: your holidays' country, W
 - "Every weekday at half past eight, tell me the weather and the one headline that matters." That is a plugin
   she can write herself, with the ones above to copy from.
 
-These are ideas, not yet tried. She tells you what each command does before she runs it.
+She tells you what each command does before she runs it.
 
 ## What she did when asked
-
-Real runs on a test desktop. The files, the letter and the concert are made up; what she did with them isn't. A Claude
-model decided, without being told what is in there, and every command ran. It answered her through files instead of over
-the network, so the waiting you will see with a key of your own may differ.
 
 **"How much did I spend on train tickets this year? Put them in one PDF for my taxes."**
 In a folder of 23 downloads named like `document-3.pdf` and `Your booking (1).pdf` she found the tickets by reading

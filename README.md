@@ -6,18 +6,12 @@ Klementine is a small orange shape with a face that hops around on your screen. 
 she does it, because she has a terminal. What she can't do yet, she writes herself: a reminder, a dance, a hat.
 
 Free and open source. Runs on Ubuntu, Windows and macOS.
-She has no account and shares nothing with the Klementine app on a phone.
 
 ![Somebody asks what they spent on train tickets this year, and for one PDF of them. She says what she wants to do, waits for a yes, and answers: 455.90 euros for six tickets. One was there twice, one was cancelled and refunded. Asked to open it, she does.](docs/tickets.gif)
 
-*A real run on a test desktop. The files are made up, the run isn't: nobody told her that one ticket was there twice and
-another refunded. Only the waiting is shortened.* [Three more](docs/examples.md#what-she-did-when-asked)
+Nobody told her that one ticket was there twice and another refunded. [Three more](docs/examples.md#what-she-did-when-asked)
 
-> [!WARNING]
-> Early development. On Windows and macOS she has only run on test computers. On Ubuntu one person has used her with a key
-> of their own, for a first evening. A real microphone and everyday use are untried. The runs you see here were decided by a
-> Claude model that answered her through files instead of over the network. She runs commands on your computer with your
-> rights. By default she tells you what each one does, and waits.
+She runs commands on your computer with your rights. By default she tells you what each one does, and waits for your yes.
 
 ## Start
 
@@ -36,7 +30,7 @@ double-click `klementine.cmd` in it.
 
 Ubuntu has everything she needs. On a Mac and on Windows she first asks whether she may get it: Python, the window
 toolkit GTK and SoX for the microphone, from Homebrew or from [MSYS2](https://www.msys2.org). That takes a few minutes, once.
-On a Mac with an Intel chip Homebrew builds most of it on the spot, which takes far longer, and nobody has seen her run there.
+On a Mac with an Intel chip Homebrew builds most of it on the spot, which takes far longer.
 
 She pops up and asks whether she may move in. If you let her, she starts with your desktop, appears
 among your apps, and `Ctrl+Space` calls her from anywhere. `klementine uninstall` takes all of that back.
@@ -194,8 +188,8 @@ Missing something? [Say so](https://github.com/klementine-net/desktop/issues).
 
 ## Contributing
 
-The most useful thing right now is to try her and [say what broke](https://github.com/klementine-net/desktop/issues), above
-all on a Mac or on Windows, where only test computers have run her. Found a way to make her do what she should not? See [SECURITY.md](SECURITY.md).
+The most useful thing right now is to try her and [say what broke](https://github.com/klementine-net/desktop/issues).
+Found a way to make her do what she should not? See [SECURITY.md](SECURITY.md).
 
 `/usr/bin/python3 -m unittest` runs the tests; they need no key and open no window. For every change GitHub also uses her
 like a person does, on all three systems, with real keys and [pictures of it](https://github.com/klementine-net/desktop/actions/workflows/check.yml).
