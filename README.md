@@ -52,7 +52,8 @@ For her newest version, `git pull` in her folder and `klementine reload`.
 - **`Enter`** sends it, `Shift+Enter` begins a new line. `Escape` closes the bubble, and the keyboard goes
   back to where you were; what you wrote is still there the next time.
 - **The two signs on her bubble**: `×` closes it, also while she works, and what she does goes on. `⋯` opens her
-  menu, with *Quit* in it, which ends her and what she is doing. Under it stands what brings her back.
+  menu, with *Quit* in it, which ends her and what she is doing. Under it stands what brings her back. While the menu is
+  open, the sign is a small bubble and takes you back to hers.
 - **A click** on her opens and closes the bubble, a **right-click** opens the same menu. Drag her anywhere.
   Stroke her with the pointer and see.
 - **Hide**, in the same menu, takes her off the screen. Her face stays in the tray, with *Show* behind it, and the

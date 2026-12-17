@@ -143,11 +143,11 @@ class Signs(Gtk.Box):
 
     def __init__(self, kind: str, signs: dict[str, Callable[[cairo.Context], None]]) -> None:
         super().__init__(spacing=6)
-        self.buttons = {}
-        for name, lines in signs.items():
+        self.buttons, self.signs = {}, dict(signs)
+        for name in signs:
             sign = Gtk.DrawingArea()
             sign.set_size_request(16, 16)
-            sign.connect("draw", self._draw, lines)
+            sign.connect("draw", self._draw, name)
             button = self.buttons[name] = Gtk.Button()
             button.add(sign)
             button.get_style_context().add_class(kind)
@@ -160,14 +160,14 @@ class Signs(Gtk.Box):
         button.set_tooltip_text(name)
         button.get_accessible().set_name(name)
 
-    def _draw(self, area: Gtk.DrawingArea, ctx: cairo.Context, lines: Callable[[cairo.Context], None]) -> bool:
+    def _draw(self, area: Gtk.DrawingArea, ctx: cairo.Context, name: str) -> bool:
         colour = area.get_style_context().get_color(area.get_state_flags())
         ctx.set_source_rgba(colour.red, colour.green, colour.blue, colour.alpha)
         ctx.translate(area.get_allocated_width() / 2 - 8, area.get_allocated_height() / 2 - 8)
         ctx.set_line_width(2)
         ctx.set_line_cap(cairo.LINE_CAP_ROUND)
         ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-        lines(ctx)
+        self.signs[name](ctx)
         ctx.stroke()
         return False
 
@@ -178,15 +178,32 @@ class Corner(Signs):
     def __init__(self) -> None:
         super().__init__("sign", {"more": self._dots, "close": self._cross})
         self.more, self.close = self.buttons["more"], self.buttons["close"]
-        self.name(self.more, "Menu")
+        self.leads_back(False)
         self.name(self.close, "Close (Esc)")
         self.show_all()
+
+    def leads_back(self, on: bool) -> None:
+        """While the menu is open, its sign is the way back to the bubble below."""
+        self.signs["more"] = self._bubble if on else self._dots
+        self.name(self.more, "Back" if on else "Menu")
+        self.more.queue_draw()
 
     @staticmethod
     def _dots(ctx: cairo.Context) -> None:
         for x in (3.5, 8, 12.5):
             ctx.move_to(x, 8)
             ctx.line_to(x, 8)
+
+    @staticmethod
+    def _bubble(ctx: cairo.Context) -> None:
+        ctx.set_line_width(1.6)
+        for x, y, turn in ((11.5, 5, -0.5), (11.5, 8.5, 0)):
+            ctx.arc(x, y, 2.5, turn * math.pi, (turn + 0.5) * math.pi)
+        for x, y in ((9.9, 11), (8, 13.4), (6.1, 11)):  # its tail, where hers is
+            ctx.line_to(x, y)
+        for x, y, turn in ((4.5, 8.5, 0.5), (4.5, 5, 1)):
+            ctx.arc(x, y, 2.5, turn * math.pi, (turn + 0.5) * math.pi)
+        ctx.close_path()
 
     @staticmethod
     def _cross(ctx: cairo.Context) -> None:

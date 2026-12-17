@@ -567,6 +567,7 @@ class Bubble(Gtk.Window):
         for name in ("scroll", "fold", "command_scroll", "progress", "answers", "action", "rule", "draft", "row", "menu"):
             getattr(self, name).set_visible(name in self.PARTS[self.view] and bool(there.get(name, True)))
         self.hands.set_visible("draft" in self.PARTS[self.view])
+        self.corner.leads_back(self.view == "menu")
         self.wave.set_opacity(1 if self.hearing else 0)
 
     def _fold(self) -> None:

@@ -330,7 +330,7 @@ class Visit:
             time.sleep(1)
 
     def goes_when_told(self):
-        """Her menu is on the bubble also while she works, and Quit in it ends her and what she was doing"""
+        """Her menu is on the bubble also while she works, its sign leads back, and Quit in it ends her and what she was doing"""
         late = HOME / "late.txt"
         self.ask("wait for me", [("bash", "(sleep 8; echo late > ~/late.txt) & sleep 60", {"why": "Waits a minute"})])
         self.allow()
@@ -338,6 +338,12 @@ class Visit:
         self.hands.click(*sign("menu"))
         until(lambda: "bubble: menu" in state(), 5, lambda: f"There is no menu. {state()}")
         self.hands.picture(PICTURES / "menu.png")
+        self.hands.click(*sign("menu"))
+        until(lambda: "bubble: working" in state(), 5, lambda: f"The sign did not lead back. {state()}")
+        time.sleep(1)
+        self.hands.picture(PICTURES / "back.png")
+        self.hands.click(*sign("menu"))
+        until(lambda: "bubble: menu" in state(), 5, lambda: f"The menu did not come again. {state()}")
         for _ in range(2):  # past the settings and Hide
             self.hands.press("tab")
         self.hands.press("enter")
