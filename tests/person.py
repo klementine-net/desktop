@@ -17,8 +17,10 @@ import time
 import traceback
 from pathlib import Path
 
-from .fake import Server
-from .hands import hands
+os.environ.pop("GSETTINGS_BACKEND", None)  # the real shortcuts of this desktop, see tests/__init__.py
+
+from .fake import Server  # noqa: E402
+from .hands import hands  # noqa: E402
 
 SOURCE = Path(__file__).resolve().parent.parent
 PICTURES = SOURCE / "out/person"

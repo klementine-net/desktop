@@ -121,7 +121,10 @@ class Socket(OwnFolders):
 class Installation(OwnFolders):
     def setUp(self):
         super().setUp()
-        os.environ["GSETTINGS_BACKEND"] = "memory"  # never the person's own shortcuts
+        if sys.platform == "linux":
+            from gi.repository import Gio
+            used = type(Gio.SettingsBackend.get_default()).__name__
+            self.assertIn("Memory", used, "These tests would clear the person's own shortcuts")
 
     def files(self):
         return {name: place.exists() or place.is_symlink() for name, place in install._places().items()}
