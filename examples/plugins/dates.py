@@ -1,6 +1,6 @@
 """/date 24 december: the weekday, the holiday, and what happened then. Also /date friday, /date in 100 days.
 
-It also reads 24.12.2027, 2027-12-24, friday, tomorrow and "in 100 days". Without anything it is today.
+The day can be written as 24.12.2027, 2027-12-24, friday, tomorrow or "in 100 days". `/date` alone is about today.
 
     [plugin.dates]
     country = "DE"       # for the holidays; without it your system's region
