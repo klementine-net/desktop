@@ -601,17 +601,18 @@ class Bubble(Gtk.Window):
         _fit(self.scroll, self.text, WHY_HEIGHT if self.view == "asking" else TEXT_HEIGHT - yours)
 
     def show_menu(self, entries: list[tuple[str, Callable[[], None]]], last_words: str = "") -> None:
-        """Lays the menu over what is there. `last_words` stand under its last entry."""
+        """Lays the menu over what is there. `last_words` stand under its last entry. However long the words are, the bubble
+        stays as wide as it is: `max_width_chars` keeps GTK from making room for them."""
         for old in self.menu.get_children():
             self.menu.remove(old)
         for label, function in entries:
             button = self._button(label, function)
-            button.get_child().set_xalign(0)
+            button.get_child().set_properties(xalign=0, ellipsize=Pango.EllipsizeMode.END, max_width_chars=1)
             button.get_style_context().add_class("entry")
             self.menu.pack_start(button, False, False, 0)
             button.show_all()
         if last_words:
-            words = Gtk.Label(label=last_words, xalign=0, wrap=True, margin_start=13, margin_bottom=4)
+            words = Gtk.Label(label=last_words, xalign=0, wrap=True, max_width_chars=1, margin_start=13, margin_bottom=4)
             words.get_style_context().add_class("quiet")
             self.menu.pack_start(words, False, False, 0)
             words.show()

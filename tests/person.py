@@ -65,12 +65,15 @@ def where():
 
 
 def sign(name):
-    """The middle of "menu" or "cross" at the corner of her bubble."""
-    line = next(line for line in state().splitlines() if line.startswith("bubble:"))
-    if f"{name} at " not in line:
-        raise Broken(f"There is no {name}. {line}")
-    x, y = line.split(f"{name} at ")[1].split(", ")[:2]
-    return int(x), int(y)
+    """The middle of "menu" or "cross" at the corner of her bubble, which has to be on the screen."""
+    lines = {line.split()[0]: line for line in state().splitlines()}
+    if f"{name} at " not in lines["bubble:"]:
+        raise Broken(f"There is no {name}. {lines['bubble:']}")
+    x, y = (int(number) for number in lines["bubble:"].split(f"{name} at ")[1].split(", ")[:2])
+    left, top, _of, width, _by, height = lines["standing"].split("from ")[1].replace(",", "").split()
+    if not (0 <= x - int(left) < int(width) and 0 <= y - int(top) < int(height)):
+        raise Broken(f"The {name} is off the screen. {lines['standing']}, {lines['bubble:']}")
+    return x, y
 
 
 def closed():
