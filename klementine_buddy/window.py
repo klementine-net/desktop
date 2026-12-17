@@ -35,7 +35,7 @@ TAIL = 10
 BREATHS = 12  # frames a second while nothing but her breath moves
 PADDING = 14
 INSIDE = WIDTH - 2 * (MARGIN + PADDING)
-TEXT_HEIGHT, COMMAND_HEIGHT, DRAFT_HEIGHT = 280, 170, 190  # before they scroll
+TEXT_HEIGHT, WHY_HEIGHT, COMMAND_HEIGHT, DRAFT_HEIGHT = 280, 130, 170, 190  # before they scroll
 OVER = 12  # how far the buttons hang over the bubble's edge
 
 # Flat: one hairline and no shadow. The accent is what you press, and where you type.
@@ -60,6 +60,9 @@ window.klementine {{ background: transparent; }}
 .klementine button:disabled {{ opacity: 0.5; }}
 .klementine button.main {{ background: {accent}; color: #24231d; font-weight: bold; }}
 .klementine button.main:hover {{ background: shade({accent}, 0.94); }}
+.klementine button.quiet {{ background: transparent; color: {quiet}; font-size: 90%; padding: 0; min-height: 22px; }}
+.klementine button.quiet:hover, .klementine button.quiet:focus {{ background: transparent; border-color: transparent; color: {ink}; }}
+.klementine button.quiet:hover label, .klementine button.quiet:focus label {{ text-decoration-line: underline; }}
 .klementine button.entry {{ background: transparent; }}
 .klementine button.entry:hover, .klementine button.entry:focus {{ background: {field}; border-color: transparent; }}
 .klementine button.hand {{ padding: 0; min-width: 34px; min-height: 34px; }}
@@ -299,7 +302,7 @@ class Bubble(Gtk.Window):
     field      you may type or speak
     working    she thinks or runs a command
     asking     she wants to run a command and waits for you
-    answer     what she said, and room to write back
+    answer     what she said, and room to write back; with a button too, if she offers something
     help       she needs something from you, with the one button for it
     note       a word from her that wants no answer; it never takes the keyboard
     menu       what a right-click on her offers
@@ -355,7 +358,8 @@ class Bubble(Gtk.Window):
         self.text.set_can_focus(False)
         self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.scroll.add(self.text)
-        self.status = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        self.status = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, lines=2,
+                                max_width_chars=24, ellipsize=Pango.EllipsizeMode.END)
         self.status.get_style_context().add_class("quiet")
         self.stop = self._button("Stop", lambda: self.on_stop())
         self.progress = Gtk.Box(spacing=8)
@@ -369,9 +373,14 @@ class Bubble(Gtk.Window):
         self.command.set_attributes(whole)
         self.command_scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.command_scroll.add(self.command)
-        self.run = self._button("Run", lambda: self.on_answer("yes"), main=True)
-        self.run_all = self._button("Run all", lambda: self.on_answer("all"))
-        self.run_all.set_tooltip_text("Run this and everything else this request needs")
+        self.folds = self.folded = False  # whether the command can be folded away, and whether it is
+        self.fold = self._button("", self._fold)
+        self.fold.get_style_context().add_class("quiet")
+        self.fold.set_focus_on_click(False)  # so that Enter still answers her
+        self.fold.set_halign(Gtk.Align.START)
+        self.run = self._button("Yes", lambda: self.on_answer("yes"), main=True)
+        self.run_all = self._button("Yes to all", lambda: self.on_answer("all"))
+        self.run_all.set_tooltip_text("This, and everything else your request needs")
         self.no = self._button("No", lambda: self.on_answer("no"))
         self.answers = Gtk.Box(spacing=8)
         for button in (self.run, self.run_all, self.no):
@@ -380,6 +389,7 @@ class Bubble(Gtk.Window):
         self.rule = Gtk.Separator()
         self.draft = Draft(INSIDE, DRAFT_HEIGHT)
         self.draft.on_enter, self.draft.on_change = lambda: self.on_send(), self._drafted
+        self.draft.view.connect("button-press-event", lambda *_: self._clicked_to_write())
         self.wave = Wave()
         self.draft.quiet = self.wave.quiet = self.colours["quiet"]
         self.hands = Hands()
@@ -390,7 +400,7 @@ class Bubble(Gtk.Window):
         self.hearing = ""
         self.hands.go.set_sensitive(False)
         self.menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        for part in (self.scroll, self.command_scroll, self.progress, self.answers, self.action, self.rule, self.draft, self.row, self.menu):
+        for part in (self.scroll, self.fold, self.command_scroll, self.progress, self.answers, self.action, self.rule, self.draft, self.row, self.menu):
             part.set_no_show_all(True)
             for child in (part.get_children() if isinstance(part, Gtk.Container) else []):
                 child.show_all()
@@ -451,15 +461,17 @@ class Bubble(Gtk.Window):
     PARTS = {
         "field": ("draft", "row"),
         "working": ("scroll", "progress"),
-        "asking": ("scroll", "command_scroll", "answers"),
-        "answer": ("scroll", "rule", "draft", "row"),
+        "asking": ("scroll", "fold", "command_scroll", "answers"),
+        "answer": ("scroll", "action", "rule", "draft", "row"),
         "help": ("scroll", "action"),
         "note": ("scroll",),
         "menu": ("menu",),
     }
 
-    def show_view(self, view: str, text: str = "", status: str = "", command: str = "", action: str = "") -> None:
+    def show_view(self, view: str, text: str = "", status: str = "", command: str = "", action: str = "", folded: bool = False) -> None:
+        """`folded` keeps the command behind a click; `text` says what it does."""
         self.view = view
+        self.folds = self.folded = folded
         self.say(text)
         self.status.set_text(status)
         self.command.set_text(command)
@@ -481,13 +493,25 @@ class Bubble(Gtk.Window):
             self.set_focus(None)
         self._refit()
 
+    @property
+    def offers(self) -> bool:
+        """Whether what she said ends in something she offers to do."""
+        return self.view == "answer" and bool(self.action.get_label())
+
     def _show_parts(self) -> None:
         there = {"scroll": self.text.get_text(), "action": self.action.get_label(),
+                 "fold": self.folds, "command_scroll": not self.folded,
                  "row": self.buttons != "none" or self.hearing}
-        for name in ("scroll", "command_scroll", "progress", "answers", "action", "rule", "draft", "row", "menu"):
+        self.fold.set_label("Show the command" if self.folded else "Hide the command")
+        for name in ("scroll", "fold", "command_scroll", "progress", "answers", "action", "rule", "draft", "row", "menu"):
             getattr(self, name).set_visible(name in self.PARTS[self.view] and bool(there.get(name, True)))
         self.hands.set_visible("draft" in self.PARTS[self.view])
         self.wave.set_opacity(1 if self.hearing else 0)
+
+    def _fold(self) -> None:
+        self.folded = not self.folded
+        self._show_parts()
+        self._refit()
 
     def hear(self, state: str) -> None:
         """"listening" while the microphone is on, "writing" until the last words are there, else ""."""
@@ -512,7 +536,7 @@ class Bubble(Gtk.Window):
     def _fit_text(self) -> None:
         """Her answer gives way to a long one of yours."""
         yours = max(0, self.draft.high - 22) if self.view == "answer" else 0
-        _fit(self.scroll, self.text, TEXT_HEIGHT - yours)
+        _fit(self.scroll, self.text, WHY_HEIGHT if self.view == "asking" else TEXT_HEIGHT - yours)
 
     def show_menu(self, entries: list[tuple[str, Callable[[], None]]]) -> None:
         for old in self.menu.get_children():
@@ -573,6 +597,12 @@ class Bubble(Gtk.Window):
         if with_keyboard:
             system.take_keyboard(self)
         self._reshape()
+
+    def _clicked_to_write(self) -> bool:
+        """She came up by herself and left the keyboard where it was. A click into the field asks for it."""
+        if not self.is_active():
+            self.open(with_keyboard=True)
+        return False
 
     def stand_by(self, motion: Motion, area: Gdk.Rectangle) -> None:
         """Puts the bubble over her head, or under her feet where there is no room above. The window

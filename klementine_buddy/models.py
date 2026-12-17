@@ -35,8 +35,10 @@ BASH = {
             "command": {"type": "string"},
             "why": {
                 "type": "string",
-                "description": "What this does, in three to eight plain words, in the person's language. "
-                "They see it while the command runs.",
+                "description": "What this does, for the person, who may never have seen a terminal and often reads "
+                "only this before they allow it. One plain sentence in their language, at most 20 words, starting with "
+                "a verb and without technical words. If it changes, deletes, installs or sends something, say what. "
+                "If not, add that nothing is changed.",
             },
             "timeout": {"type": "integer", "description": "seconds before the command is stopped"},
         },

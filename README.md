@@ -12,7 +12,7 @@ She is at home on Ubuntu and prepared for macOS and Windows.
 > Early development. So far she is tested in a nested GNOME 46 session, with scripted models and a
 > generated voice: not yet in everyday use, nor with a real model or microphone. On macOS and Windows
 > she has never run ([what that means](#on-a-mac-on-windows-or-anywhere-else)). She runs commands
-> on your computer with your rights. By default she shows you each one and waits.
+> on your computer with your rights. By default she tells you what each one does, and waits.
 
 ## Start
 
@@ -35,6 +35,10 @@ among your apps, and `Ctrl+Space` calls her from anywhere. `klementine uninstall
 Then she needs a key to think with. "Open settings" takes you to the file: put your key into
 `api_key` under `[model]` and save. She notices.
 
+And she asks where you keep your things. Tell her, or let her look around: at the names of your folders and
+files, not into them. What she learns goes into her notes, `~/.config/klementine-buddy/notes.md`, which she has
+at hand in every conversation. To do it again, say "Look around again".
+
 ## On a Mac, on Windows, or anywhere else
 
 The whole of her is in this folder, with a page for the agent you already use. Open the folder with it
@@ -56,8 +60,9 @@ be the first, and something will probably need a correction.
   back to where you were; what you wrote is still there the next time.
 - **A click** on her opens and closes the bubble, a **right-click** opens her menu. Drag her anywhere.
   Stroke her with the pointer and see.
-- **Before a command** she shows it. *Run* allows this one, *Run all* the rest of this request, *No*
-  tells her to find another way.
+- **Before a command** she says in plain words what it does. *Yes* allows this one, *Yes to all* the rest of
+  this request, *No* tells her to find another way. "Show the command" opens the command itself. If you always
+  want to see it, set `show = "command"` under `[terminal]`.
 - **From a terminal**: `klementine say "Dinner!"`, `klementine move dance`, `klementine -p "which
   process uses port 3000"`. `klementine --help` has the rest.
 
@@ -138,7 +143,8 @@ is in one file, [`system.py`](klementine_buddy/system.py).
   mostly right.
 - What a command prints goes to the model you chose. Environment variables that look like secrets are
   kept from her commands (`terminal.hide`); files are not.
-- A page or a file she reads can contain instructions meant for her. Look at the commands.
+- A page or a file she reads can contain instructions meant for her. And what she says about a command is her
+  word for it; what runs is the command. If something seems odd, open it.
 - Conversations stay on your computer, in `~/.local/share/klementine-buddy`. There is no telemetry.
 
 ## What she is not
@@ -147,7 +153,7 @@ is in one file, [`system.py`](klementine_buddy/system.py).
   chat with models that run on your own computer. She does things on it.
 - **Not a server for your messengers.** [OpenClaw](https://github.com/openclaw/openclaw) is an assistant you
   write to from WhatsApp, Telegram and many more, with a large set of tools. She is where you are working, has one
-  tool, and is small enough to know and change all of herself. By default she asks before every command.
+  tool, and is small enough to know and change all of herself. By default she asks before every command, in plain words.
 - **Not dictation.** [Whisper](https://github.com/openai/whisper) and the apps built on such models turn your
   voice into text. For her that is only the beginning: it is how she hears you.
 

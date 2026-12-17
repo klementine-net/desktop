@@ -35,9 +35,12 @@ output = 20.0
 
 
 [terminal]
-# true: she shows you each command and waits. "Run all" allows the rest of that one request.
+# true: she tells you before each command what it does, and waits. "Yes to all" allows the rest of that one request.
 # false: she runs what she decides to run, with your rights and no sandbox.
 ask = true
+# What you see when she asks: "words", what it does in plain language, with the command one click away; or
+# "command", both at once.
+show = "words"
 # Where her commands start.
 folder = "~"
 # Seconds a command may take when she does not say herself.

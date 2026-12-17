@@ -107,7 +107,7 @@ class Harness:
         """The system prompt. It is fixed when a conversation starts, which keeps it cached."""
         text = (Path(__file__).with_name("prompt.md")).read_text("utf-8").strip().format(
             name=self.config["name"],
-            approval="They see each command and allow it or not." if self.config["terminal"]["ask"]
+            approval="They read what you say a command does, can open the command itself, and allow it or not." if self.config["terminal"]["ask"]
             else "Commands run at once; nobody is asked first.",
             system=system.described(), **{name: Path(path).as_posix() for name, path in dict(
                 transcript=self.transcript, notes=self.notes, config=config_path(),

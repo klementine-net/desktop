@@ -25,6 +25,11 @@ class Settings(OwnFolders):
         write_first_config()
         self.assertEqual(Config.load()["name"], "Kim")
 
+    def test_a_command_is_shown_in_words_unless_they_want_to_see_it(self):
+        self.assertEqual((Config()["terminal"]["ask"], Config()["terminal"]["show"]), (True, "words"))
+        self.write('[terminal]\nshow = "command"\n')
+        self.assertEqual(Config.load()["terminal"]["show"], "command")
+
     def test_unknown_settings_are_named(self):
         self.write('[look]\ncolour = "red"\n[plugin.water]\nevery = 45\n')
         config = Config.load()

@@ -39,6 +39,14 @@ NOTE_STAYS = 12  # seconds, or longer when there is more to read
 READS = 15  # characters a second
 YAWNS = 2.2  # seconds from the yawn to sleep
 
+# The first thing she asks, what she makes of your answer, and what she does if you let her look herself.
+WHERE = "Where do you keep your things? Tell me, or let me look around: only at the names of folders and files, not into them."
+TOLD = "You had asked where I keep my things. If this is the answer, keep it in your notes.\n\n{text}"
+LOOK = """Get to know this computer, so that you know where my things are. Look at names only: the folders in my home \
+and a level or two below, and the programs I have. Don't open any file, and leave out hidden folders. Use few commands. \
+Write what will help you later into your notes, in fifteen lines at most. Then tell me in a sentence where my things are, \
+and two things you could do for me here, in words I would use."""
+
 
 def on_main(function: Callable[..., Any], *args: Any) -> None:
     """Runs it on the main loop, from any thread."""
@@ -114,6 +122,7 @@ class App:
         self._work: Work | None = None  # what a command is fetching
         self.code = 0
         self._words, self._fresh, self._showing = "", True, 0
+        self._meeting = False  # whether this request is about where your things are
         self._waiting: list[str] = []  # requests that came while she was busy
         self._send_next = False  # you pressed Enter while she was still listening
         self._notes: list[tuple[str, str, str, float]] = []  # about what, the text, the face, how long
@@ -429,13 +438,18 @@ class App:
         text = self.bubble.draft.text.strip()
         if text and self.doing == "nothing":
             self.bubble.draft.text = ""
-            self.send(text)
+            if self.bubble.offers and not text.startswith("/"):  # the one question she asks by herself
+                self._meeting = True
+                self.send(TOLD.format(text=text), back=text)
+            else:
+                self.send(text)
             if self.doing == "turn":
                 self._words = f"“{text}”"  # what you asked stays in sight until she answers
                 self.bubble.say(self._words)
 
-    def send(self, text: str) -> None:
-        """What you wrote, or what a plugin or `klementine ask` asked for."""
+    def send(self, text: str, back: str | None = None) -> None:
+        """What you wrote, or what a plugin or `klementine ask` asked for. If it goes wrong, the text is
+        in your field again, or `back` if that is something else."""
         if self.doing != "nothing":
             self._waiting.append(text)
             return
@@ -462,7 +476,7 @@ class App:
         self.doing, self.person, self._hide_at = "turn", Desk(self), 0
         self.bubble.show_view("working", status="Thinking")
         self.motion.set_mood("thinking")
-        threading.Thread(target=self._turn, args=(text, self.person), daemon=True).start()
+        threading.Thread(target=self._turn, args=(text, self.person, text if back is None else back), daemon=True).start()
 
     def _wait_for(self, work: Work, text: str) -> None:
         """A command fetches something, and you see that she is at it."""
@@ -489,23 +503,25 @@ class App:
         if self._waiting and self.doing == "nothing":
             self.send(self._waiting.pop(0))
 
-    def _turn(self, text: str, person: Desk) -> None:
+    def _turn(self, text: str, person: Desk, back: str) -> None:
         try:
             answer = self.harness.turn(text, person)
         except Cancelled:
-            on_main(self._done, None, text)
+            on_main(self._done, None, back)
         except Problem as problem:
-            on_main(self._done, problem, text)
+            on_main(self._done, problem, back)
         except Exception as exc:
             print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
-            on_main(self._done, Problem("model_rejected", f"Something went wrong in me: {exc}"), text)
+            on_main(self._done, Problem("model_rejected", f"Something went wrong in me: {exc}"), back)
         else:
-            on_main(self._done, answer, text)
+            on_main(self._done, answer, back)
 
     def ask_first(self, command: str, why: str) -> None:
+        """Without words for it there is only the command to decide by."""
         self.motion.set_mood("asking")
         self._fresh = True
-        self.bubble.show_view("asking", text=why, command=command)
+        self.bubble.show_view("asking", text=why.strip() or "I didn't put this one into words:", command=command,
+                              folded=bool(why.strip()) and self.config["terminal"]["show"] != "command")
         self._open(with_keyboard=False)
 
     def answer(self, answer: str) -> None:
@@ -541,7 +557,10 @@ class App:
         worked = self.person is not None and self.person.commands > 0
         self.doing, self.person, self._words, self._fresh = "nothing", None, "", True
         self.motion.set_mood("resting")
+        meeting, self._meeting = self._meeting, False
         if isinstance(outcome, Problem):
+            if meeting:  # often the first use of a key: she asks again once it works
+                self._write_state(met=False)
             self._trouble(outcome, text)
         elif outcome is None:
             self._answered("Stopped.", quietly=True)
@@ -557,10 +576,10 @@ class App:
         else:
             self._go_on()
 
-    def _answered(self, text: str, quietly: bool = False) -> None:
+    def _answered(self, text: str, quietly: bool = False, offer: str = "") -> None:
         if quietly and not self.bubble.get_visible():
             return
-        self.bubble.show_view("answer", text=text)
+        self.bubble.show_view("answer", text=text, action=offer)
         self.bubble.draft.hint = "Write back"
         if not self.bubble.get_visible():
             self._open(with_keyboard=False)
@@ -721,7 +740,28 @@ class App:
             self._help(f"Hi, I'm {self.config['name']}. Shall I move in? I'd start with your desktop{called}. "
                        "You can undo it with `klementine uninstall`.", "Move in", self.move_in)
         else:
+            self._get_to_know()
             self._mention_unknown_settings()
+
+    def _can_think(self) -> bool:
+        return bool(self.config.key("model")) or "://localhost" in self.config["model"]["api_base"]
+
+    def _get_to_know(self, before: str = "") -> bool:
+        """Asks where your things are: once, as soon as she can think, and not if she has notes already."""
+        if self.state.get("met") or self.harness.notes.exists() or not self._can_think():
+            return False
+        self._write_state(met=True)
+        self.motion.show("curious", 3)
+        away = "" if "://localhost" in self.config["model"]["api_base"] else " The names go to the AI whose key you gave me."
+        self._action = self._look_around
+        self._answered(before + WHERE + away, offer="Look around")
+        self.bubble.draft.hint = "My documents are in …"
+        self._hide_at = 0
+        return True
+
+    def _look_around(self) -> None:
+        self._meeting = True
+        self.send(LOOK, back="")
 
     def _mention_unknown_settings(self) -> None:
         if self.config.notes:
@@ -735,8 +775,9 @@ class App:
             return
         self.motion.show("love", 2)
         self.motion.burst("heart", 6)
-        if self.config.key("model") or "://localhost" in self.config["model"]["api_base"]:
-            self._answered(said)
+        if self._can_think():
+            if not self._get_to_know(said + "\n\n"):
+                self._answered(said)
         else:
             self._help(said + "\n\nOne thing left: I need a key to think with.", "Open settings", self.open_settings)
 
@@ -752,7 +793,12 @@ class App:
     def _watch(self, folder: Path, name: str, function: Callable[[], None]) -> None:
         """Calls it a moment after a file in the folder was saved: editors write in several steps."""
         folder.mkdir(parents=True, exist_ok=True)
-        monitor = Gio.File.new_for_path(str(folder)).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+        try:
+            monitor = Gio.File.new_for_path(str(folder)).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+        except GLib.Error as exc:  # other programs can use up all the watchers a system has
+            print(f"No watcher for {folder}, so I look every two seconds: {exc.message}", file=sys.stderr)
+            self._look_again(folder, name, function)
+            return
 
         def changed(_monitor: Gio.FileMonitor, file: Gio.File, other: Gio.File | None, _event: Gio.FileMonitorEvent) -> None:
             names = {f.get_basename() for f in (file, other) if f}
@@ -769,6 +815,23 @@ class App:
             self._settling[key] = GLib.timeout_add(250, settled)
         monitor.connect("changed", changed)
         self._watched.append(monitor)
+
+    def _look_again(self, folder: Path, name: str, function: Callable[[], None]) -> None:
+        """What `_watch` does, where the system has no watcher left."""
+        def state() -> dict[str, int]:
+            try:
+                return {p.name: p.stat().st_mtime_ns for p in folder.glob(name or "*") if p.is_file()}
+            except OSError:  # gone between two looks
+                return {}
+        seen = state()
+
+        def look() -> None:
+            nonlocal seen
+            now = state()
+            if now != seen:
+                seen = now
+                function()
+        self.timer(2, look, again=True)
 
     def _settings_saved(self) -> None:
         try:
@@ -798,6 +861,8 @@ class App:
             except Problem as problem:
                 self.note(problem.detail, "sad", "shortcut")
         self.motion.move("nod")
+        if self.doing == "nothing" and not self.bubble.get_visible():
+            self._get_to_know()
         self._mention_unknown_settings()
 
     def _plugins_saved(self) -> None:

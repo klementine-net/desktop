@@ -47,7 +47,7 @@ The first lines of each file say what else can be set: your holidays' country, W
 - "Every weekday at half past eight, tell me the weather and the one headline that matters." That is a plugin
   she can write herself, with the ones above to copy from.
 
-These have not been tried with a real model yet. She shows you each command before she runs it.
+These have not been tried with a real model yet. She tells you what each command does before she runs it.
 
 ## Why from your own computer
 
@@ -60,7 +60,7 @@ minutes at most. Where a site says no, she stops and tells you. She does not rea
 `robots.txt`: whether a page may be watched by a program is for you to check.
 
 What she reads was written by somebody else. The five plugins only show it. When you ask her about it, it
-reaches her as something she read, not as something you said, and her commands still wait for your *Run*.
+reaches her as something she read, not as something you said, and her commands still wait for your *Yes*.
 
 The weather data is from [Open-Meteo](https://open-meteo.com) (CC BY 4.0, free for non-commercial use), the articles
 and events are from [Wikipedia](https://wikipedia.org) (CC BY-SA 4.0), the holidays from

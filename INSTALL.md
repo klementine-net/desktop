@@ -34,7 +34,7 @@ This is what she is, on any system. The doctor's codes are in brackets.
 3. She never takes the keyboard by herself. When the person calls her, they can type at once; Escape
    gives the keyboard back to where they were. [`modest`, `keyboard`, `seen`]
 4. If the person wants one, a shortcut of their choice calls her from anywhere.
-5. Her commands run in bash with the person's rights. She shows each one first. Stop ends it and
+5. Her commands run in bash with the person's rights. She says what each one does first, and can show it. Stop ends it and
    everything it started. [`shell`, `stop`]
 6. `klementine ...` in a terminal reaches her, and nobody else on the computer can. [`door`]
 7. She hears, if the person wants that. [`ears`]
