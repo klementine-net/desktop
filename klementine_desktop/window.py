@@ -438,7 +438,8 @@ class Bubble(Gtk.Window):
         self.over.add_overlay(self.corner)
         self.add(self.over)
         self.over.show()
-        self.card.connect("size-allocate", lambda *_: self._reshape())
+        for part in (self.card, self.corner, self.hands):  # each gets its place after the one before it
+            part.connect("size-allocate", lambda *_: self._reshape())
         self.over.connect("get-child-position", self._on_the_edge)
         self.card.show()
         self.holder.show()
@@ -705,8 +706,9 @@ class Bubble(Gtk.Window):
             a = self.card.get_allocation()
             region = cairo.Region(cairo.RectangleInt(a.x, a.y, a.width, a.height))
             for over in [self.corner] + [self.hands] * (self.buttons == "edge" and self.hands.get_visible()):
-                b = over.get_allocation()
-                region.union(cairo.RectangleInt(b.x, b.y, b.width, b.height))
+                if over.get_realized():  # it has a window of its own, so its allocation does not say where it is in this one
+                    x, y = over.translate_coordinates(self, 0, 0)
+                    region.union(cairo.RectangleInt(x, y, over.get_allocated_width(), over.get_allocated_height()))
             self.get_window().input_shape_combine_region(region, 0, 0)
             self.queue_draw()
 

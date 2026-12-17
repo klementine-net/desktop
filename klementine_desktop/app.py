@@ -1002,7 +1002,7 @@ class App:
         return "\n".join([
             f"doing: {self.doing}", f"mood: {self.motion.mood}",
             f"standing at: {self.motion.x:.0f}, {self.motion.y:.0f} on a screen from {area.x}, {area.y} of {area.width} by {area.height}",
-            f"bubble: {bubble.view}, its menu at {signs[0]}, its × at {signs[1]}" if signs else "bubble: closed",
+            f"bubble: {bubble.view}, its menu at {signs[0]}, its cross at {signs[1]}" if signs else "bubble: closed",
             f"conversation: {self.harness.context} tokens, {cost}",
             f"model: {self.config['model']['name']}", f"settings: {config_path()}",
             f"installed: {'yes' if install.is_installed() else 'no'}", *self.config.notes])

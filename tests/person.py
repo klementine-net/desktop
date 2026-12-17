@@ -65,7 +65,7 @@ def where():
 
 
 def sign(name):
-    """The middle of "menu" or "×" at the corner of her bubble."""
+    """The middle of "menu" or "cross" at the corner of her bubble."""
     line = next(line for line in state().splitlines() if line.startswith("bubble:"))
     if f"{name} at " not in line:
         raise Broken(f"There is no {name}. {line}")
@@ -191,7 +191,8 @@ class Visit:
         until(resting, 10, "She did not come to an end")
         time.sleep(1)
         self.hands.picture(PICTURES / "answer.png")
-        self.hands.click(*sign("×"))
+        x, y = sign("cross")
+        self.hands.click(x, y - 6)  # its upper half hangs over the edge of the bubble
         until(closed, 5, lambda: f"It is still there. {state()}")
         time.sleep(1)
         self.wrote("closed")
