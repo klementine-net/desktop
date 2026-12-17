@@ -34,13 +34,17 @@ Ask before each of these, one by one, and do without if the answer is no:
 - letting her move in (`klementine install`): she starts with the desktop then, has her two shortcuts and stands among the apps,
 - opening the microphone (`klementine doctor ears`).
 
-And leave these to them entirely: **the API key** (they put it into the settings file themselves; do
-not ask for it, read it or print it), and turning off `terminal.ask`.
+And leave these two to them entirely:
+
+- **The API key.** They put it into the settings file themselves; do not ask for it, read it or print it.
+- **Whether she asks before a command.** `ask = true` under `[terminal]` in her settings makes her say what
+  each command does and wait for their yes. Only they switch that off.
 
 ## What she needs
 
-Python 3.11 or newer with GTK 3, cairo and their bindings, and bash. Nothing from PyPI. SoX if she is
-to hear.
+Python 3.11 or newer, GTK 3 for her windows, cairo to draw her, the bindings that let Python use the two,
+and bash. Nothing from PyPI. To hear she needs a program that records the microphone: `arecord` on Linux,
+SoX on macOS and Windows.
 
 **Ubuntu, Debian**
 
