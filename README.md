@@ -140,8 +140,6 @@ She changes herself in two ways:
 
 ![Asked for a party hat, she writes one, and after that a dance.](docs/klementine.gif)
 
-*Drawn with her own code, the hat and the dance included; what she is asked here is staged.*
-
 - **Plugins.** One Python file each, live when saved: a reminder, a command, a hat, a new shape, a dance.
   [docs/plugins.md](docs/plugins.md) is the whole interface, for you and for her.
 - **Her own source.** It is a git repository she may edit. `klementine reload` checks the change and
