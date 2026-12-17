@@ -55,12 +55,13 @@ new_after = 240
 
 
 [shortcut]
-# Calls her from anywhere. While her field is open and empty, the same keys make her listen.
+# Opens her bubble to write, from anywhere; again closes it.
 # GNOME's notation: "<Control>space", "<Super>k", "<Control><Alt>c" ... Only in GNOME she can set it
 # herself; for other desktops, macOS and Windows see INSTALL.md.
 call = "<Control>space"
-# Makes her listen right away. Empty: no second shortcut.
-talk = ""
+# Opens it to speak; again stops the microphone. Empty: no second shortcut. In that case the first one
+# makes her listen when you press it in the open bubble.
+talk = "<Control><Shift>space"
 
 
 [voice]
@@ -115,9 +116,9 @@ calm = false
 [window]
 # Where she stands at first: "left", "center" or "right", on the lower edge of the screen.
 start = "right"
-# Where the two buttons of her bubble are, for talking and for sending: on its "edge"; "inside" it, under
-# your text; or "none": then you click on her to talk, and Enter sends.
-buttons = "edge"
+# Where the two buttons of her bubble are, for talking and for sending: "inside" it, under your text; on
+# its "edge"; or "none": then you click on her to talk, and Enter sends.
+buttons = "inside"
 # Seconds an answer stays when you neither read it with the mouse nor write back. 0: until you
 # close it.
 answer_stays = 60

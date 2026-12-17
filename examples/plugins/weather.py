@@ -1,11 +1,11 @@
-"""/weather [place]: the next seven days. On a rainy day at home she wears an umbrella.
+"""/weather [place]: the next seven days. On a rainy day at home she takes an umbrella.
 
     [plugin.weather]
     place = "Lisbon"     # or "Lisbon, Portugal"; without it you name one each time
     at = "07:30"         # every morning by herself
     fahrenheit = true
 
-From open-meteo.com, which is free for personal use and needs no key.
+From open-meteo.com, which is free for non-commercial use and needs no key.
 """
 
 import datetime
@@ -19,6 +19,7 @@ FORECAST = "https://api.open-meteo.com/v1/forecast?"
 SKY = ((0, "clear"), (1, "mostly clear"), (2, "some clouds"), (3, "cloudy"), (48, "fog"), (57, "drizzle"), (67, "rain"),
        (77, "snow"), (82, "showers"), (86, "snow showers"), (99, "thunderstorms"))
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+BLUE, LIGHT = (0.25, 0.38, 0.9), (0.6, 0.74, 1)
 WET = 50  # percent from which she calls it a wet day
 
 
@@ -63,7 +64,8 @@ def setup(her):
 
     def dress(rain):
         if rain and not umbrella:
-            umbrella.append(her.wear(paint_umbrella, width=150, height=112))
+            umbrella.append(her.wear(lambda ctx: paint_umbrella(ctx, her.outline.bottom - her.outline.top),
+                                     width=96, height=134, reach=190))
         elif not rain and umbrella:
             umbrella.pop()()
 
@@ -86,16 +88,30 @@ def summary(days):
     return f"{what} is likely {when}."
 
 
-def paint_umbrella(ctx):
-    """It stands on (0, 0): a handle, and a roof with three arches."""
-    ctx.set_line_width(7)
-    ctx.set_source_rgb(0.14, 0.14, 0.11)
-    ctx.move_to(0, 4)
-    ctx.line_to(0, -104)
+def paint_umbrella(ctx, tall):
+    """It leans over her, and she holds it at her side: the hook ends beside her eyes, however `tall`
+    she is right now. (0, 0) is the top of her head."""
+    half, high = 152, 108  # of the roof
+    ctx.translate(-50, -14)
+    ctx.rotate(math.radians(24))
+    ctx.set_source_rgb(*BLUE)
+    ctx.set_line_width(12)
+    ctx.set_line_cap(1)  # round
+    hook = min(112, tall - 100)
+    ctx.move_to(0, -high - 12)
+    ctx.line_to(0, hook)
+    ctx.arc(-17, hook, 17, 0, math.pi)
     ctx.stroke()
-    ctx.arc(0, -36, 75, math.pi, 0)
-    for x in (50, 0, -50):
-        ctx.arc_negative(x, -36, 25, 0, math.pi)
+    ctx.move_to(-half, 0)
+    ctx.curve_to(-half, -high * 4 / 3, half, -high * 4 / 3, half, 0)
+    for x in (half, half / 3, -half / 3):  # the rim, in three arches
+        ctx.curve_to(x - half / 6, -20, x - half / 2, -20, x - half * 2 / 3, 0)
     ctx.close_path()
-    ctx.set_source_rgb(0.25, 0.5, 0.95)
+    ctx.fill_preserve()
+    ctx.clip()
+    ctx.move_to(0, -high)
+    ctx.curve_to(half * 0.3, -high * 0.9, half / 3, -high * 0.4, half / 3, 9)
+    ctx.line_to(-half / 3, 9)
+    ctx.curve_to(-half / 3, -high * 0.4, -half * 0.3, -high * 0.9, 0, -high)
+    ctx.set_source_rgb(*LIGHT)
     ctx.fill()

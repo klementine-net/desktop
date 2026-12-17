@@ -263,6 +263,13 @@ class Wearing(unittest.TestCase):
             hat.step(1 / 60, circle, 0, 0)
         self.assertFalse(hat.moving)
 
+    def test_what_sticks_out_does_not_go_through_the_ground(self):
+        circle = face.SHAPES["circle"]
+        for reach in (0, 190):
+            roof = Worn(lambda ctx: None, 96, 120, 0, reach)
+            roof.step(1 / 60, circle, 0, 0)
+            self.assertAlmostEqual(max(x for x, _ in roof.corners()), max(48, reach), delta=3)
+
 
 class Time(unittest.TestCase):
     def test_what_happens_once_happens_once_also_at_the_ends(self):

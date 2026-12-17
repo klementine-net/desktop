@@ -30,7 +30,7 @@ In this folder:
 ```
 
 She pops up and asks whether she may move in. If you let her, she starts with your desktop, appears
-among your apps, and `Ctrl+Space` calls her. `klementine uninstall` takes all of that back.
+among your apps, and `Ctrl+Space` calls her from anywhere. `klementine uninstall` takes all of that back.
 
 Then she needs a key to think with. "Open settings" takes you to the file: put your key into
 `api_key` under `[model]` and save. She notices.
@@ -49,9 +49,10 @@ be the first, and something will probably need a correction.
 
 ## With her
 
-- **The shortcut** opens her bubble, and you write right into it. Press it again and she listens: what
-  you say appears in the bubble at every pause, between what you typed. Press it once more and she stops.
-  `Enter` sends it, `Shift+Enter` begins a new line. `Escape` closes the bubble, and the keyboard goes
+- **`Ctrl+Space` to write**: her bubble opens, and you type right into it. Again closes it.
+- **`Ctrl+Shift+Space` to speak**: it opens and she listens. What you say appears in the bubble at every
+  pause, between what you typed. Again, and she stops listening. The microphone button does the same.
+- **`Enter`** sends it, `Shift+Enter` begins a new line. `Escape` closes the bubble, and the keyboard goes
   back to where you were; what you wrote is still there the next time.
 - **A click** on her opens and closes the bubble, a **right-click** opens her menu. Drag her anywhere.
   Stroke her with the pointer and see.
@@ -60,15 +61,15 @@ be the first, and something will probably need a correction.
 - **From a terminal**: `klementine say "Dinner!"`, `klementine move dance`, `klementine -p "which
   process uses port 3000"`. `klementine --help` has the rest.
 
-`Ctrl+Space` is free in GNOME, but not everywhere: VS Code, JetBrains and Emacs use it, and they stop
-seeing it once it is hers. Any other keys go into `[shortcut]`, for example `call = "<Super>k"`.
+Both are free in GNOME, but not everywhere: VS Code and JetBrains use them, Emacs the first, and they stop
+seeing them once they are hers. Any other keys go into `[shortcut]`, for example `call = "<Super>k"`.
 She tells you if your desktop uses them already.
 
 ## What you can do with her
 
 Copy one of the [examples](docs/examples.md) over, and type into her bubble:
 
-- `/weather Lisbon`: the next seven days. When it rains at home, she wears an umbrella.
+- `/weather Lisbon`: the next seven days. When it rains at home, she takes an umbrella.
 - `/wiki`: Wikipedia's article of the day in a few sentences. `/wiki clementine` for any other.
 - `/date 24 december`: the weekday, how far away, whether it is a holiday, and what happened then.
 - `/news`: the headlines. `/news in three sentences`: she sums them up.
@@ -92,8 +93,8 @@ name = "qwen3:14b"
 api_base = "http://localhost:11434/v1"
 ```
 
-**Her bubble** has its two buttons, for talking and for sending, on its edge. `buttons` under `[window]`
-puts them inside, or leaves them out: then you click on her to talk. With `send = "pause"` under
+**Her bubble** has its two buttons, for talking and for sending, under your text. `buttons` under
+`[window]` puts them on its edge, or leaves them out: then you click on her to talk. With `send = "pause"` under
 `[voice]`, what you said goes off by itself when you stop talking.
 
 **Your voice** becomes text on the server you name in `[voice]`, or with a program on your own computer

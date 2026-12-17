@@ -5,6 +5,7 @@ import os
 import plistlib
 import subprocess
 import sys
+import unittest
 from pathlib import Path
 from unittest import mock
 
@@ -53,6 +54,33 @@ class Elsewhere(OwnFolders):
             with self.assertRaises(Problem) as caught:
                 install.set_shortcuts(Config())
             self.assertEqual(caught.exception.code, "no_shortcut_here")
+
+    @unittest.skipUnless(system.NAME == "linux" and install.can_set_shortcuts(), "only GNOME lets her set them")
+    def test_one_shortcut_to_write_and_one_to_speak(self):
+        tried = """if True:
+            from klementine_buddy import install
+            from klementine_buddy.config import Config
+            from klementine_buddy.problem import Problem
+            config = Config()
+            def put(**keys):
+                config["shortcut"].update(keys)
+                try:
+                    said = install.set_shortcuts(config)
+                except Problem as problem:
+                    said = problem.code
+                print(said, install.shortcuts())
+            put()
+            put(talk="<Control>space")  # her own other one
+            put(call="<Super>space", talk="<Super>k")  # the desktop's, and a free one
+            put(call="", talk="")
+            """
+        environment = {**os.environ, "GSETTINGS_BACKEND": "memory"}  # never the person's own shortcuts
+        done = subprocess.run([sys.executable, "-c", tried], capture_output=True, text=True, env=environment, cwd=SOURCE)
+        self.assertEqual(done.stdout.splitlines(), [
+            "Ctrl+Space calls me. Ctrl+Shift+Space makes me listen. {'call': '<Control>space', 'talk': '<Control><Shift>space'}",
+            "shortcut_taken {'call': '<Control>space', 'talk': '<Control><Shift>space'}",
+            "shortcut_taken {'call': '<Control>space', 'talk': '<Super>k'}",
+            "No shortcut calls me. {}"], done.stderr)
 
     def test_windows_needs_the_bash_that_belongs_to_her_python(self):
         self.on("windows")

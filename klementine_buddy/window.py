@@ -304,11 +304,11 @@ class Bubble(Gtk.Window):
     note       a word from her that wants no answer; it never takes the keyboard
     menu       what a right-click on her offers
 
-    `buttons` says where the two for talking and sending are: on the bubble's "edge", "inside" it under
-    your text, or "none": then a click on her makes her listen, and Enter sends.
+    `buttons` says where the two for talking and sending are: "inside" the bubble under your text, on
+    its "edge", or "none": then a click on her makes her listen, and Enter sends.
     """
 
-    def __init__(self, name: str, theme: str, buttons: str = "edge"):
+    def __init__(self, name: str, theme: str, buttons: str = "inside"):
         super().__init__(title=name, type_hint=system.kind_of_window())
         _transparent(self)
         self.view = ""
@@ -417,7 +417,7 @@ class Bubble(Gtk.Window):
 
     def arrange(self, buttons: str) -> None:
         """Puts the buttons where the settings want them."""
-        self.buttons = buttons if buttons in ("inside", "none") else "edge"
+        self.buttons = buttons if buttons in ("edge", "none") else "inside"
         if self.hands.get_parent():
             self.hands.get_parent().remove(self.hands)
         style = self.hands.get_style_context()

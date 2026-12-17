@@ -153,7 +153,9 @@ It prints what it did. On macOS that is a LaunchAgent and `~/.local/bin/klementi
 in the Startup folder. `klementine uninstall` takes it back. Where `klementine` is not found, the
 folder it lies in is missing from the `PATH`; on Windows that is `~/.local/share/klementine-buddy/bin`.
 
-**The shortcut.** In GNOME she sets it. Elsewhere a shortcut has to run `klementine call`:
+**The shortcuts.** In GNOME she sets them. Elsewhere one has to run `klementine call`, to write to her, and, if
+the person wants a second one, another `klementine talk`, to speak. With only the first, pressing it in the open
+bubble makes her listen.
 
 - *macOS:* in the Shortcuts app, a new shortcut with "Run Shell Script" and
   `~/.local/bin/klementine call`, then "Add Keyboard Shortcut" in its details. Not `Ctrl+Space`: macOS

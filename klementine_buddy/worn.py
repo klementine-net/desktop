@@ -49,10 +49,11 @@ def seat(shape: Shape, width: float, tilt: float) -> tuple[float, float, float]:
 
 
 class Worn:
-    """One thing she wears: `function(ctx)` paints it standing on (0, 0), `width` wide and `height` high."""
+    """One thing she wears: `function(ctx)` paints it standing on (0, 0), `width` wide on her head and
+    `height` high. Further up it may stick out `reach` to either side."""
 
-    def __init__(self, function: Callable[[cairo.Context], None], width: float, height: float, tilt: float):
-        self.function, self.width, self.height, self.tilt = function, width, height, tilt
+    def __init__(self, function: Callable[[cairo.Context], None], width: float, height: float, tilt: float, reach: float = 0):
+        self.function, self.width, self.height, self.tilt, self.reach = function, width, height, tilt, reach
         self.place: list[float] | None = None  # x, y and angle on her, around her middle
         self.air = self.air_speed = self.swing = self.swing_speed = 0.0
 
@@ -83,7 +84,9 @@ class Worn:
             return []
         x, y, angle = self.place
         c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
-        return [(x + px * c - py * s, y + px * s + py * c) for px, py in ((0, -self.height), (-self.width / 2, 0), (self.width / 2, 0))]
+        return [(x + px * c - py * s, y + px * s + py * c)
+                for px, py in ((0, -self.height), (-self.width / 2, 0), (self.width / 2, 0),
+                               (-self.reach, -self.height / 2), (self.reach, -self.height / 2))]
 
     def draw(self, ctx: cairo.Context, shape: Shape) -> None:
         x, y, angle = self.place or seat(shape, self.width, self.tilt)

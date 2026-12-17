@@ -29,7 +29,7 @@ terminal, `klementine /hello you` runs the same command; she does that too, when
 | `her.at("HH:MM", function)` | Every day at that time, if the computer is awake within ten minutes of it. While you two are busy it waits. |
 | `her.know(text)` | A line for her prompt, from the next conversation on: how she learns about the plugin. |
 | `her.add_move(name, function, seconds=1.5, idle=False)` | A new animation, or another version of an old one. `idle`: she does it by herself now and then. |
-| `her.wear(function, width, height, tilt=0)` | Puts something on her head. Returns a function that takes it off again. |
+| `her.wear(function, width, height, tilt=0, reach=0)` | Puts something on her head. Returns a function that takes it off again. |
 | `her.draw(function, where="over")` | Paints on her in every frame, `"over"` or `"behind"`. |
 | `her.add_face(name, shape="circle", **channels)` | A new face, or another version of an old one. |
 | `her.add_shape(name, *parts, soft=0, eyes=-6)` | A new shape for her faces. |
@@ -148,7 +148,8 @@ tools/render.py move flip /tmp/flip.png ~/.config/klementine-buddy/plugins/flip.
 `her.wear(function, width, height)` calls `function(ctx)` to paint it standing on (0, 0): `width` wide,
 `height` high, so up is negative. Where that is on her head, she finds out herself, for every shape.
 It flies up a little when she comes down, and wobbles when she moves. With `tilt` it sits askew. Let its
-lower edge bend down past 0, around her head, and it looks worn rather than put there.
+lower edge bend down past 0, around her head, and it looks worn rather than put there. If it sticks out
+further than its `width`, like an umbrella, say how far with `reach`, and she rolls over it, not through it.
 
 ```python
 """A flower."""

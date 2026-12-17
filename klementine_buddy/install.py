@@ -122,19 +122,35 @@ def readable(keys: str) -> str:
 
 
 def set_shortcuts(config: Config) -> str:
-    """Makes the desktop's shortcuts what the settings say. Raises `shortcut_taken` before it changes
-    anything, when the desktop itself uses the keys."""
+    """Makes the desktop's shortcuts what the settings say. Where the desktop itself uses the keys, that
+    one stays as it was, the other is set, and `shortcut_taken` is raised."""
     wanted = {act: config["shortcut"][act].strip() for act in ("call", "talk")}
     wanted = {act: keys for act, keys in wanted.items() if keys}
-    for act, keys in wanted.items():
-        holder = _who_has(keys)
+    holders = {act: _who_has(keys) for act, keys in wanted.items()}
+    if wanted.get("talk") and wanted["talk"] == wanted.get("call"):
+        holders["talk"] = "they call me"
+    taken, now = [], shortcuts()
+    for act, holder in holders.items():
         if holder:
-            raise Problem("shortcut_taken", f"{readable(keys)} already belongs to your desktop ({holder}). "
-                                            f"Pick other keys for shortcut.{act} in the settings.")
+            taken.append(f"{readable(wanted[act])} is taken already ({holder}). Pick other keys for shortcut.{act} in the settings.")
+            wanted[act] = now.get(act, "")
+    wanted = {act: keys for act, keys in wanted.items() if keys}
     _write_shortcuts(wanted)
-    if not wanted:
-        return "No shortcut calls me."
-    return " ".join(f"{readable(keys)} {'calls me' if act == 'call' else 'makes me listen'}." for act, keys in wanted.items())
+    said = [f"{readable(keys)} {'calls me' if act == 'call' else 'makes me listen'}." for act, keys in wanted.items()]
+    if taken:
+        raise Problem("shortcut_taken", " ".join(said + taken))
+    return " ".join(said) or "No shortcut calls me."
+
+
+def shortcuts() -> dict[str, str]:
+    """The keys the desktop really calls her with: "call", "talk", both or none."""
+    try:
+        Gio, _ = _gio()
+    except Problem:
+        return {}
+    paths = Gio.Settings.new(KEYS).get_strv("custom-keybindings")
+    return {act: Gio.Settings.new_with_path(f"{KEYS}.custom-keybinding", f"{OWN}{act}/").get_string("binding")
+            for act in ("call", "talk") if f"{OWN}{act}/" in paths}
 
 
 def can_set_shortcuts() -> bool:

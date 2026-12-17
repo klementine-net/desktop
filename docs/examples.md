@@ -1,23 +1,22 @@
 # What you can do with her
 
 Five plugins that fetch something for you, and some requests to copy. Each plugin is one file in
-[`examples/plugins`](../examples/plugins). Copy it over and it runs, or tell her "take the weather example":
+[`examples/plugins`](../examples/plugins). Copy it over and it runs:
 
 ```bash
 cp examples/plugins/weather.py ~/.config/klementine-buddy/plugins/
 ```
 
-![Her bubble with a week of weather, a date and an article, and an umbrella on her head](examples.png)
+![Her bubble with a week of weather, a date and an article, and an umbrella over her](examples.png)
 
 ## Without a key, at no cost
 
 These five need no model. You type the command into her bubble, or run it in a terminal as
-`klementine /weather Lisbon`. She can run them too: ask "Is Saturday good for a bike ride?", and she looks at
-`/weather` before she answers. That is a request like any other, so it needs a key.
+`klementine /weather Lisbon`.
 
 | You type | She tells you | From |
 | --- | --- | --- |
-| `/weather`, `/weather Lisbon` | The next seven days, and first of all when it will be wet. When it rains at home, she wears an umbrella. | Open-Meteo |
+| `/weather`, `/weather Lisbon` | The next seven days, and first of all when it will be wet. When it rains at home, she takes an umbrella. | Open-Meteo |
 | `/wiki`, `/wiki clementine` | The article of the day, or any other, in a few sentences. | Wikipedia |
 | `/date 24 december`, `/date friday`, `/date in 100 days` | The weekday, how far away it is, whether it is a holiday, and two things that happened on that day. | Nager.Date, Wikipedia |
 | `/news` | The headlines, each with its link. | The feeds you choose |
@@ -36,6 +35,8 @@ The first lines of each file say what else can be set: your holidays' country, W
 
 ## With a key: things to ask her
 
+- "Take the weather example from your folder, I live in Lisbon."
+- "Is Saturday good for a bike ride?" She knows the commands above and can run them herself.
 - `/news in three sentences`, or `/news anything about trains?`: she reads the headlines and answers.
 - "Is there a newer version of anything I installed by hand?" She looks on your computer, and then on the web.
 - "The PDF I downloaded last: by when do I have to answer?"
@@ -52,8 +53,8 @@ see, such as your router, your printer or the intranet; your files next to the w
 now and then for days, for one person, over your own connection, the way you would yourself.
 
 She does not hide for that. She says who she is and does not pass for a browser. She looks at a page every 15
-minutes at most. Where a site says no, she stops and tells you. What a page says about use by programs applies
-to her too.
+minutes at most. Where a site says no, she stops and tells you. She does not read a site's terms or its
+`robots.txt`: whether a page may be watched by a program is for you to check.
 
 What she reads was written by somebody else. The five plugins only show it. When you ask her about it, it
 reaches her as something she read, not as something you said, and her commands still wait for your *Run*.

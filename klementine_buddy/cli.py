@@ -45,7 +45,7 @@ What she runs on:
 On your desktop:
   klementine install          start with the desktop, an entry among the apps, the shortcut
   klementine uninstall        take that back
-  klementine call | talk      what the shortcuts run: open her field, or listen right away
+  klementine call | talk      what the shortcuts run: open her bubble to write, or to speak
   klementine run              stay in the foreground (what the autostart uses)
 """
 LAUNCHER = SOURCE / "klementine"

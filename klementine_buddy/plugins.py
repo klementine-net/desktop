@@ -140,11 +140,12 @@ class Her:
             raise ValueError('where is "over" or "behind"')
         self._paint(function, self._app.motion.extras, lambda paint: (where, paint))
 
-    def wear(self, function: Callable, width: float, height: float, tilt: float = 0) -> Callable[[], None]:
+    def wear(self, function: Callable, width: float, height: float, tilt: float = 0, reach: float = 0) -> Callable[[], None]:
         """Puts something on her head: function(ctx) paints it standing on (0, 0), `width` wide and `height`
         high (so up is negative). It finds its place on every shape, leaning `tilt` degrees, and follows
-        her a little late. Returns what takes it off again."""
-        return self._paint(function, self._app.motion.worn, lambda paint: Worn(paint, width, height, tilt))
+        her a little late. `reach` is how far it sticks out to the sides, if that is more than its `width`.
+        Returns what takes it off again."""
+        return self._paint(function, self._app.motion.worn, lambda paint: Worn(paint, width, height, tilt, reach))
 
     def _paint(self, function: Callable, where: list, entry: Callable[[Callable], Any]) -> Callable[[], None]:
         def paint(ctx: Any) -> None:

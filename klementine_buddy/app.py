@@ -328,15 +328,21 @@ class App:
             self.call()
 
     def call(self, talk: bool = False) -> None:
-        """The shortcut: opens her field, and from the empty field lets her listen."""
+        """The two shortcuts. One opens her bubble to write, and closes it again. The other (`talk`) opens
+        it to speak, and stops the microphone again. Where there is only the first, it lets her listen too."""
+        bubble = self.bubble
+        writing = (self.doing == "nothing" and bubble.get_visible() and bubble.is_active()
+                   and bubble.view in ("field", "answer"))
+        if writing and not talk and "talk" in install.shortcuts():
+            self.close_bubble()
+            return
         self.wake()
         self.plugins.emit("called")
-        bubble = self.bubble
         if self.doing == "listening":
             self.stop()
         elif self.doing != "nothing":
             self._open(with_keyboard=True)
-        elif talk or (bubble.get_visible() and bubble.is_active() and bubble.view in ("field", "answer")):
+        elif talk or writing:
             self.listen()
         else:
             if not (bubble.get_visible() and bubble.view == "answer"):
@@ -353,8 +359,9 @@ class App:
             return "What can I do?"
         if self.bubble.buttons == "none":
             return "Type, or click me to talk"
-        keys = self.config["shortcut"]["call"]
-        return f"Type, or {install.readable(keys)} to talk" if keys and install.can_set_shortcuts() and install.is_installed() else "What can I do?"
+        there = install.shortcuts()
+        keys = there.get("talk") or there.get("call")
+        return f"Type, or {install.readable(keys)} to talk" if keys else "What can I do?"
 
     def _open(self, with_keyboard: bool) -> None:
         self.body.wake_up()
@@ -705,8 +712,9 @@ class App:
         elif not install.is_installed() and not self.state.get("offered"):
             self._write_state(offered=True)
             self.motion.show("laughing", 1.5)
-            keys = install.readable(self.config["shortcut"]["call"])
-            called = f", and {keys} would call me" if install.can_set_shortcuts() else ""
+            keys = self.config["shortcut"]
+            ways = [f"{install.readable(keys[act])} to {what} to me" for act, what in (("call", "write"), ("talk", "talk")) if keys[act]]
+            called = f", with {' and '.join(ways)}" if ways and install.can_set_shortcuts() else ""
             self._help(f"Hi, I'm {self.config['name']}. Shall I move in? I'd start with your desktop{called}. "
                        "You can undo it with `klementine uninstall`.", "Move in", self.move_in)
         else:
