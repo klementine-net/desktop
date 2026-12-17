@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from klementine_buddy import doctor, install, remote, system, voice
-from klementine_buddy.config import SOURCE, Config, data_dir, socket_path
-from klementine_buddy.problem import Problem
+from klementine_desktop import doctor, install, remote, system, voice
+from klementine_desktop.config import SOURCE, Config, data_dir, socket_path
+from klementine_desktop.problem import Problem
 
 from .fake import OwnFolders
 
@@ -29,7 +29,7 @@ class Elsewhere(OwnFolders):
             said = install.install(Config())
         self.assertIn("call", said)  # the command to give to a shortcut
         self.assertTrue(install.is_installed())
-        agent = plistlib.loads((Path.home() / "Library/LaunchAgents/net.klementine.buddy.plist").read_bytes())
+        agent = plistlib.loads((Path.home() / "Library/LaunchAgents/net.klementine.Desktop.plist").read_bytes())
         self.assertEqual(agent["ProgramArguments"], [sys.executable, str(SOURCE / "klementine"), "run"])
         command = Path.home() / ".local/bin/klementine"
         done = subprocess.run([command, "--version"], capture_output=True, text=True)
@@ -58,9 +58,9 @@ class Elsewhere(OwnFolders):
     @unittest.skipUnless(system.NAME == "linux" and install.can_set_shortcuts(), "only GNOME lets her set them")
     def test_one_shortcut_to_write_and_one_to_speak(self):
         tried = """if True:
-            from klementine_buddy import install
-            from klementine_buddy.config import Config
-            from klementine_buddy.problem import Problem
+            from klementine_desktop import install
+            from klementine_desktop.config import Config
+            from klementine_desktop.problem import Problem
             config = Config()
             def put(**keys):
                 config["shortcut"].update(keys)

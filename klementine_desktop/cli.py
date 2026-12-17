@@ -166,7 +166,7 @@ def _inside() -> int:
 
 def _check() -> None:
     done = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1])\n"
-                           "from klementine_buddy.check import check; check()", str(SOURCE)],
+                           "from klementine_desktop.check import check; check()", str(SOURCE)],
                           capture_output=True, text=True, timeout=120, env={**os.environ, **system.for_windows()}, **system.quietly())
     if done.returncode:
         raise Problem("bad_source", (done.stdout + done.stderr).strip()[-4000:])

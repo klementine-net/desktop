@@ -121,7 +121,7 @@ class Pipe:
     def address(self) -> str:
         import hashlib
         # One for each data folder, so that two people, or a test and the real one, never meet.
-        return rf"\\.\pipe\klementine-buddy-{hashlib.sha256(str(data_dir()).encode()).hexdigest()[:16]}"
+        return rf"\\.\pipe\klementine-desktop-{hashlib.sha256(str(data_dir()).encode()).hexdigest()[:16]}"
 
     def ask(self, request: bytes, wait: float) -> bytes:
         from multiprocessing import AuthenticationError

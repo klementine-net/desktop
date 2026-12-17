@@ -17,7 +17,7 @@ FREE_TABLES = ("model.extra", "model.price", "plugin")
 
 
 def _xdg(variable: str, fallback: str) -> Path:
-    return Path(os.environ.get(variable) or Path.home() / fallback) / "klementine-buddy"
+    return Path(os.environ.get(variable) or Path.home() / fallback) / "klementine-desktop"
 
 
 def config_dir() -> Path:
@@ -30,7 +30,7 @@ def data_dir() -> Path:
 
 def socket_path() -> Path:
     fallback = f"/run/user/{os.getuid()}" if system.NAME == "linux" else data_dir()
-    return Path(os.environ.get("XDG_RUNTIME_DIR") or fallback) / "klementine-buddy.sock"
+    return Path(os.environ.get("XDG_RUNTIME_DIR") or fallback) / "klementine-desktop.sock"
 
 
 def config_path() -> Path:

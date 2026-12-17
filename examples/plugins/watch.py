@@ -15,7 +15,7 @@ import json
 import time
 from html.parser import HTMLParser
 
-from klementine_buddy.problem import Problem
+from klementine_desktop.problem import Problem
 
 LITTLE = 40  # characters: with less than that to read, the page is made by a script
 

@@ -1,8 +1,8 @@
 import os
 import stat
 
-from klementine_buddy.config import Config, config_path, write_first_config
-from klementine_buddy.problem import Problem
+from klementine_desktop.config import Config, config_path, write_first_config
+from klementine_desktop.problem import Problem
 
 from .fake import OwnFolders
 

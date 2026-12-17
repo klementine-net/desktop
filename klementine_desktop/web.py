@@ -11,7 +11,7 @@ import urllib.request
 from .problem import Problem
 
 # She says who she is and never passes for a browser: what a site does not want, it can refuse.
-AGENT = "klementine-buddy"
+AGENT = "klementine-desktop"
 MOST = 5_000_000  # bytes
 
 

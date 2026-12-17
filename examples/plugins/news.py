@@ -10,7 +10,7 @@ The headlines alone need no model and no key. A question is a request like any o
 import re
 import xml.etree.ElementTree as ET
 
-from klementine_buddy.problem import Problem
+from klementine_desktop.problem import Problem
 
 FEEDS = ["https://feeds.bbci.co.uk/news/world/rss.xml"]
 ATOM = "{http://www.w3.org/2005/Atom}"

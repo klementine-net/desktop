@@ -3,10 +3,10 @@ import threading
 import time
 from pathlib import Path
 
-from klementine_buddy.config import Config, data_dir
-from klementine_buddy.harness import REFUSED, STOPPED, Harness, Person
-from klementine_buddy.models import Cancelled
-from klementine_buddy.problem import Problem
+from klementine_desktop.config import Config, data_dir
+from klementine_desktop.harness import REFUSED, STOPPED, Harness, Person
+from klementine_desktop.models import Cancelled
+from klementine_desktop.problem import Problem
 
 from .fake import OwnFolders
 
@@ -176,7 +176,7 @@ class Turns(OwnFolders):
         her = self.harness("One.", "Two.")
         her.turn("old talk", Someone())
         os.utime(her.transcript, (1, 1))
-        (self.home / "config" / "klementine-buddy").mkdir(exist_ok=True)
+        (self.home / "config" / "klementine-desktop").mkdir(exist_ok=True)
         her.notes.write_text("Likes tea.")
         her.turn("new talk", Someone())
         sent = json.dumps(self.server.requests[1])
@@ -201,7 +201,7 @@ class Turns(OwnFolders):
         her = self.harness("unused")
         self.server.close()
         her.cancel.wait = lambda seconds: None
-        import klementine_buddy.models as models
+        import klementine_desktop.models as models
         before, models.TRIES = models.TRIES, 1
         self.addCleanup(setattr, models, "TRIES", before)
         with self.assertRaises(Problem) as caught:

@@ -2,7 +2,7 @@
 
 import math
 
-from klementine_buddy.moves import ease, wave
+from klementine_desktop.moves import ease, wave
 
 LIGHTS = ((0.98, 0.35, 0.55), (0.25, 0.65, 0.98), (1, 0.8, 0.25))
 

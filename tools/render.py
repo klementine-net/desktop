@@ -9,7 +9,7 @@
 
 A scene is a Python file with SIZE (width, height), SECONDS, `start(her)` and CUES, a list of
 (second, function(her)); `every(her, t)` is called before each frame if it is there. `her` is a
-klementine_buddy.motion.Motion. Film needs ffmpeg.
+klementine_desktop.motion.Motion. Film needs ffmpeg.
 """
 
 import math
@@ -22,11 +22,11 @@ from pathlib import Path
 import cairo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from klementine_buddy import face  # noqa: E402
-from klementine_buddy.config import Config, data_dir  # noqa: E402
-from klementine_buddy.motion import Motion  # noqa: E402
-from klementine_buddy.moves import MOVES  # noqa: E402
-from klementine_buddy.plugins import Her, load  # noqa: E402
+from klementine_desktop import face  # noqa: E402
+from klementine_desktop.config import Config, data_dir  # noqa: E402
+from klementine_desktop.motion import Motion  # noqa: E402
+from klementine_desktop.moves import MOVES  # noqa: E402
+from klementine_desktop.plugins import Her, load  # noqa: E402
 
 COLOURS = {"body": "#ff8432", "ink": "#24231d"}
 FPS = 60

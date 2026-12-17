@@ -3,10 +3,10 @@ import unittest
 
 import cairo
 
-from klementine_buddy import face
-from klementine_buddy.motion import MOODS, THOUGHTS, Motion
-from klementine_buddy.moves import BODY, MOVES, Move, arc, ease, wave
-from klementine_buddy.worn import Worn, seat
+from klementine_desktop import face
+from klementine_desktop.motion import MOODS, THOUGHTS, Motion
+from klementine_desktop.moves import BODY, MOVES, Move, arc, ease, wave
+from klementine_desktop.worn import Worn, seat
 
 COLOURS = {"body": "#ff8432", "ink": "#24231d"}
 
@@ -108,7 +108,7 @@ class Moving(unittest.TestCase):
         self.assertEqual((her.hopping, her.lift), (False, 0))
 
     def test_a_hop_in_a_move_ends_where_the_next_begins(self):
-        from klementine_buddy.moves import Pose
+        from klementine_desktop.moves import Pose
         def at(t, height=34, room=200):
             pose = Pose({}, 0, 0, room)
             pose.hop(t, height)
@@ -294,7 +294,7 @@ class Time(unittest.TestCase):
 
 class Words(unittest.TestCase):
     def test_what_a_model_writes_becomes_markup(self):
-        from klementine_buddy.window import is_markup, markup
+        from klementine_desktop.window import is_markup, markup
         for text, made in {
             "**Big** & <small>": "<b>Big</b> &amp; &lt;small&gt;",
             "- `a*b*`": "• <tt>a*b*</tt>",
@@ -306,7 +306,7 @@ class Words(unittest.TestCase):
         self.assertFalse(is_markup("<b>open"))
 
     def test_the_bubble_grows_with_the_persons_text_and_not_out_of_the_screen(self):
-        from klementine_buddy import window
+        from klementine_desktop import window
         self.addCleanup(window._room)
         for text, screen, size in ((1, 1000, (344, 460)), (0.8, 1000, (344, 460)), (1.5, 1000, (516, 690)),
                                    (1.5, 700, (516, 540)), (1.5, 400, (516, 460)), (4, 2000, (688, 920))):

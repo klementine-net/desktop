@@ -1,6 +1,6 @@
 # Klementine: every setting there is, with its default.
 #
-# Your own copy is ~/.config/klementine-buddy/config.toml. Change it and save: she reads it again
+# Your own copy is ~/.config/klementine-desktop/config.toml. Change it and save: she reads it again
 # at once. A setting you leave out keeps the default below. Nothing here is sent anywhere, except
 # your keys to the servers you name.
 
@@ -128,7 +128,7 @@ answer_stays = 60
 
 
 [plugins]
-# Empty: ~/.config/klementine-buddy/plugins. Every .py file in it is a plugin, live when saved.
+# Empty: ~/.config/klementine-desktop/plugins. Every .py file in it is a plugin, live when saved.
 folder = ""
 # File names without .py that should stay off.
 off = []

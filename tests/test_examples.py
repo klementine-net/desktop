@@ -8,10 +8,10 @@ import unittest
 import unittest.mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from klementine_buddy import web
-from klementine_buddy.config import SOURCE
-from klementine_buddy.plugins import load
-from klementine_buddy.problem import Problem
+from klementine_desktop import web
+from klementine_desktop.config import SOURCE
+from klementine_desktop.plugins import load
+from klementine_desktop.problem import Problem
 
 from .fake import OwnFolders
 from .test_plugins import App
@@ -37,7 +37,7 @@ class Examples(OwnFolders):
             if isinstance(page, Problem):
                 raise page
             return page if isinstance(page, str) else json.dumps(page)
-        patch = unittest.mock.patch("klementine_buddy.plugins.fetch", fetch)
+        patch = unittest.mock.patch("klementine_desktop.plugins.fetch", fetch)
         patch.start()
         self.addCleanup(patch.stop)
         self.plugin = load(self.app, SOURCE / f"examples/plugins/{name}.py")

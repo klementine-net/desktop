@@ -182,7 +182,7 @@ def _by_server(config: Config, file: Path, before: str) -> str:
              "content-type: audio/wav\r\n\r\n").encode() + file.read_bytes() + f"\r\n--{edge}--\r\n".encode()
     key = config.key("voice")
     request = urllib.request.Request(voice["api_base"].rstrip("/") + "/audio/transcriptions", body, {
-        "content-type": f"multipart/form-data; boundary={edge}", "user-agent": "klementine-buddy",
+        "content-type": f"multipart/form-data; boundary={edge}", "user-agent": "klementine-desktop",
         **({"authorization": f"Bearer {key}"} if key else {})})
     for attempt in range(3):
         try:

@@ -180,7 +180,7 @@ def _events(url: str, headers: dict, body: dict, cancel: Cancel) -> Iterator[dic
     """Posts `body` and yields the JSON of every server-sent event."""
     request = urllib.request.Request(
         url, json.dumps(body).encode(),
-        {"content-type": "application/json", "accept": "text/event-stream", "user-agent": "klementine-buddy", **headers})
+        {"content-type": "application/json", "accept": "text/event-stream", "user-agent": "klementine-desktop", **headers})
     try:
         try:
             response = _opener(cancel).open(request, timeout=600)

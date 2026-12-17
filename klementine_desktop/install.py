@@ -16,10 +16,10 @@ from . import system
 from .config import SOURCE, Config, config_dir, data_dir
 from .problem import Problem
 
-APP = "net.klementine.buddy"
+APP = "net.klementine.Desktop"  # with a capital: programs cut ".desktop" off an id
 LAUNCHER = SOURCE / "klementine"
 KEYS = "org.gnome.settings-daemon.plugins.media-keys"
-OWN = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/klementine-buddy-"
+OWN = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/klementine-desktop-"
 SCHEMAS = (KEYS, "org.gnome.desktop.wm.keybindings", "org.gnome.shell.keybindings", "org.gnome.mutter.keybindings",
            "org.gnome.mutter.wayland.keybindings")
 

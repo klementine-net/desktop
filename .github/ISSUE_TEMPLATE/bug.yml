@@ -24,5 +24,5 @@ body:
     id: log
     attributes:
       label: What she says about it
-      description: What `klementine doctor` prints, and the last lines of `~/.local/share/klementine-buddy/log.txt`.
+      description: What `klementine doctor` prints, and the last lines of `~/.local/share/klementine-desktop/log.txt`.
       render: text

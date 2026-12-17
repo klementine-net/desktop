@@ -1,9 +1,9 @@
 """Commands are added: the ones that come along, and your own in a sentence."""
 
-from klementine_buddy import commands
-from klementine_buddy.config import data_dir
-from klementine_buddy.plugins import Plugins
-from klementine_buddy.problem import Problem
+from klementine_desktop import commands
+from klementine_desktop.config import data_dir
+from klementine_desktop.plugins import Plugins
+from klementine_desktop.problem import Problem
 
 from .fake import OwnFolders
 from .test_plugins import App

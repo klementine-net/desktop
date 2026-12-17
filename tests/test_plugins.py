@@ -8,11 +8,11 @@ import unittest.mock
 
 import cairo
 
-from klementine_buddy import face
-from klementine_buddy.config import Config, data_dir
-from klementine_buddy.motion import Motion
-from klementine_buddy.moves import MOVES
-from klementine_buddy.plugins import EVENTS, Her, Plugins
+from klementine_desktop import face
+from klementine_desktop.config import Config, data_dir
+from klementine_desktop.motion import Motion
+from klementine_desktop.moves import MOVES
+from klementine_desktop.plugins import EVENTS, Her, Plugins
 
 from .fake import OwnFolders
 
@@ -145,7 +145,7 @@ class PluginFiles(OwnFolders):
         self.assertEqual(self.save("a", "def setup(her):\n    pass\n"), [])
 
     def test_the_examples_load(self):
-        from klementine_buddy.config import SOURCE
+        from klementine_desktop.config import SOURCE
         for path in sorted((SOURCE / "examples/plugins").glob("*.py")):
             with self.subTest(path.name):
                 plugin = self.save(path.stem, path.read_text())[0]
@@ -155,7 +155,7 @@ class PluginFiles(OwnFolders):
                 self.assertEqual(plugin.trouble, "")
 
     def test_the_guide_is_right(self):
-        from klementine_buddy.config import SOURCE
+        from klementine_desktop.config import SOURCE
         guide = (SOURCE / "docs/plugins.md").read_text()
         for number, code in enumerate(re.findall(r"```python\n(.*?)```", guide, re.S)):
             with self.subTest(code.split("\n")[0]):

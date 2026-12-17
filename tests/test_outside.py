@@ -7,9 +7,9 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from klementine_buddy import install, remote, voice
-from klementine_buddy.config import SOURCE, Config, data_dir
-from klementine_buddy.problem import Problem
+from klementine_desktop import install, remote, voice
+from klementine_desktop.config import SOURCE, Config, data_dir
+from klementine_desktop.problem import Problem
 
 from .fake import OwnFolders
 
@@ -154,7 +154,7 @@ class Launcher(OwnFolders):
         folder.mkdir(exist_ok=True)
         text = (SOURCE / "klementine").read_text().replace("SETTLED = 8", "SETTLED = 0.4").replace("time.sleep(1)", "pass")
         (folder / "klementine").write_text(text)
-        package = folder / "klementine_buddy"
+        package = folder / "klementine_desktop"
         package.mkdir(exist_ok=True)
         (package / "__init__.py").write_text("")
         (package / "cli.py").write_text("import os, sys, time\ndef main(arguments):\n" + textwrap.indent(textwrap.dedent(body), "    "))

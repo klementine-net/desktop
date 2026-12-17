@@ -39,8 +39,8 @@ This is what she is, on any system. The doctor's codes are in brackets.
 6. `klementine ...` in a terminal reaches her, and nobody else on the computer can. [`door`]
 7. She hears, if the person wants that. [`ears`]
 8. Settings, plugins, notes and source are files she and the person can change, and she comes back
-   after a change. The same on every system: `~/.config/klementine-buddy` and
-   `~/.local/share/klementine-buddy`.
+   after a change. The same on every system: `~/.config/klementine-desktop` and
+   `~/.local/share/klementine-desktop`.
 
 ## What is the person's, not yours
 
@@ -117,9 +117,9 @@ something, but not that she is broken.
 
 ## When something fails
 
-Everything that differs between systems is in [`system.py`](klementine_buddy/system.py), plus the
-places in [`install.py`](klementine_buddy/install.py) and the two doors in
-[`remote.py`](klementine_buddy/remote.py). Put it right there, not where you noticed it, and keep
+Everything that differs between systems is in [`system.py`](klementine_desktop/system.py), plus the
+places in [`install.py`](klementine_desktop/install.py) and the two doors in
+[`remote.py`](klementine_desktop/remote.py). Put it right there, not where you noticed it, and keep
 what Linux does as it is. [AGENTS.md](AGENTS.md) has the rules of the house.
 
 What GTK 3.24's source says, so that you need not look it up:
@@ -151,7 +151,7 @@ python3 klementine install
 
 It prints what it did. On macOS that is a LaunchAgent and `~/.local/bin/klementine`, on Windows a file
 in the Startup folder. `klementine uninstall` takes it back. Where `klementine` is not found, the
-folder it lies in is missing from the `PATH`; on Windows that is `~/.local/share/klementine-buddy/bin`.
+folder it lies in is missing from the `PATH`; on Windows that is `~/.local/share/klementine-desktop/bin`.
 
 **The shortcuts.** In GNOME she sets them. Elsewhere one has to run `klementine call`, to write to her, and, if
 the person wants a second one, another `klementine talk`, to speak. With only the first, pressing it in the open
@@ -164,7 +164,7 @@ bubble makes her listen.
 
   ```powershell
   $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Klementine.lnk")
-  $link.TargetPath = "$env:USERPROFILE\.local\share\klementine-buddy\bin\klementine.cmd"
+  $link.TargetPath = "$env:USERPROFILE\.local\share\klementine-desktop\bin\klementine.cmd"
   $link.Arguments = "call"; $link.WindowStyle = 7; $link.Hotkey = "CTRL+ALT+K"; $link.Save()
   ```
 

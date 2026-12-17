@@ -1,10 +1,11 @@
-# Klementine
+# Klementine Desktop
 
 **She'll figure it out.**
 
-A small orange shape with a face that hops around on your screen. Call her, type or say what you want, and
+Klementine is a small orange shape with a face that hops around on your screen. Call her, type or say what you want, and
 she does it, because she has a terminal. What she can't do yet, she writes herself: a reminder, a dance, a hat.
 She is at home on Ubuntu and prepared for macOS and Windows.
+She has no account and shares nothing with the Klementine app on a phone.
 
 ![Somebody asks what they spent on train tickets this year, and for one PDF of them. She says what she wants to do, waits for a yes, and answers: 455.90 euros for six tickets. One was there twice, one was cancelled and refunded. Asked to open it, she does.](docs/tickets.gif)
 
@@ -24,8 +25,8 @@ Ubuntu 24.04 with GNOME has everything she needs; there is nothing to build and 
 besides her folder. Put it where it can stay, because she lives in it:
 
 ```bash
-git clone https://github.com/klementine-net/buddy.git klementine-buddy
-cd klementine-buddy
+git clone https://github.com/klementine-net/desktop.git klementine-desktop
+cd klementine-desktop
 ./klementine
 ```
 
@@ -38,7 +39,7 @@ Then she needs a key to think with. "Open settings" takes you to the file: put y
 `api_key` under `[model]` and save. She notices.
 
 And she asks where you keep your things. Tell her, or let her look around: at the names of your folders and
-files, not into them. What she learns goes into her notes, `~/.config/klementine-buddy/notes.md`, which she has
+files, not into them. What she learns goes into her notes, `~/.config/klementine-desktop/notes.md`, which she has
 at hand in every conversation. To do it again, say "Look around again".
 
 For her newest version, `git pull` in her folder and `klementine reload`.
@@ -85,7 +86,7 @@ things a sentence can't, with a little Python: [docs/plugins.md](docs/plugins.md
 
 ## Settings
 
-Everything is in one file, `~/.config/klementine-buddy/config.toml`, and every setting is explained in
+Everything is in one file, `~/.config/klementine-desktop/config.toml`, and every setting is explained in
 it. Save it and the change is there: her size and colours, the model, the shortcut, how often she
 wanders, when she sleeps.
 
@@ -126,7 +127,7 @@ be the first, and something will probably need a correction.
 What she is doing is the shape she takes: a triangle thinks, a square works, a heart was petted. She has one tool: `bash`. The idea is from Microsoft's
 [Freehand](https://github.com/microsoft/FreeHand) ([paper](https://arxiv.org/abs/2612.02442)): instead
 of many tools and rules, the model gets a shell, its own transcript as a file it may edit, and a meter
-that shows the length, the time and the cost. The loop is [`harness.py`](klementine_buddy/harness.py),
+that shows the length, the time and the cost. The loop is [`harness.py`](klementine_desktop/harness.py),
 about 330 lines. What is added for a desktop is that a person may be asked first.
 
 She changes herself in two ways:
@@ -144,7 +145,7 @@ She changes herself in two ways:
 It is plain Python with GTK 3 and nothing to install from PyPI, so that she can read and change all of
 it. On Linux she is an X11 window (through XWayland), because GNOME lets no Wayland window place itself
 or stay in front; on a scaled screen she can look a little soft. What other systems want differently
-is in one file, [`system.py`](klementine_buddy/system.py).
+is in one file, [`system.py`](klementine_desktop/system.py).
 
 ## What to know before you let her
 
@@ -155,7 +156,7 @@ is in one file, [`system.py`](klementine_buddy/system.py).
   kept from her commands (`terminal.hide`); files are not.
 - A page or a file she reads can contain instructions meant for her. And what she says about a command is her
   word for it; what runs is the command. If something seems odd, open it.
-- Conversations stay on your computer, in `~/.local/share/klementine-buddy`. There is no telemetry.
+- Conversations stay on your computer, in `~/.local/share/klementine-desktop`. There is no telemetry.
 
 ## What she is not
 
@@ -180,11 +181,11 @@ What comes next, roughly in this order:
 4. **A safe mode.** Folders she stays in, things she never does, and commands that run closed off from the rest.
 5. **Mac and Windows.** The code is there; it needs people who try it.
 
-Missing something? [Say so](https://github.com/klementine-net/buddy/issues).
+Missing something? [Say so](https://github.com/klementine-net/desktop/issues).
 
 ## Contributing
 
-The most useful thing right now is to try her and [say what broke](https://github.com/klementine-net/buddy/issues), above
+The most useful thing right now is to try her and [say what broke](https://github.com/klementine-net/desktop/issues), above
 all on a Mac or on Windows, where nobody has. Found a way to make her do what she should not? See [SECURITY.md](SECURITY.md).
 
 `/usr/bin/python3 -m unittest` runs the tests; they need no key and open no window. [AGENTS.md](AGENTS.md)

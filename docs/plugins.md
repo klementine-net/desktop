@@ -1,6 +1,6 @@
 # Plugins
 
-A plugin is one file in `~/.config/klementine-buddy/plugins/`. It is live as soon as it is
+A plugin is one file in `~/.config/klementine-desktop/plugins/`. It is live as soon as it is
 saved: no restart, no registration. Saving it again replaces it, deleting it removes everything it
 added. If it breaks, she goes on without it and `klementine plugins` shows the traceback.
 
@@ -86,7 +86,7 @@ def setup(her):
 ```
 
 `her.at("08:00", lambda: her.ask("/joke"))` in `setup` would make it one every morning. To tell one problem
-from another, catch `Problem` from `klementine_buddy.problem` and look at its `code`: `web_missing`,
+from another, catch `Problem` from `klementine_desktop.problem` and look at its `code`: `web_missing`,
 `web_refused`, `web_unreachable`, `web_failed`, `web_address`.
 
 **What you fetch was written by somebody else.** Show it, or let her read it through a command as `/news`
@@ -100,7 +100,7 @@ moment, and `t`, which runs from 0 to just under 1 while `seconds` pass. Set wha
 ```python
 """/flip: a somersault."""
 
-from klementine_buddy.moves import ease
+from klementine_desktop.moves import ease
 
 
 def setup(her):
@@ -124,25 +124,25 @@ def setup(her):
 | `me.squash` | 1 | How tall she is, 0.5 to 1.6. Her width makes up for it. |
 | `me.size` | 1 | All of her, 0.2 to 1.4. |
 | `me.face`, `me.shape` | | A face or a shape by name. She changes into it softly. |
-| `me.look_x`, `me.mouth_open` ... | | Any channel of a face, see `REST` in `klementine_buddy/face.py`. |
+| `me.look_x`, `me.mouth_open` ... | | Any channel of a face, see `REST` in `klementine_desktop/face.py`. |
 
 What you don't set goes on as usual, and at the end she finds back by herself. `me.passes(0.5)` is
 true in the one frame in which `t` gets there, for what should happen once; `me.burst(kind, count)`
 throws something. `me.hop(t, height)` is one whole hop, lift and squash: at 0 and at 1 she is on the ground
 at her flattest, so `me.hop(t * 4 % 1, 30)` is four of them in a row; before 0 she gathers herself, after 1
-she comes to rest. Three shapes of time are ready to import from `klementine_buddy.moves`:
+she comes to rest. Three shapes of time are ready to import from `klementine_desktop.moves`:
 `ease(t, start, end)` goes softly from 0 to 1, `arc(t, start, end)` goes up and comes down again, and
 `wave(t, times)` swings to both sides and ends softly.
 
 What makes it look alive: she gathers herself before she jumps, squashes when she lands, and no
-movement starts or stops at once. Her own moves in `klementine_buddy/moves.py` are short and good to
+movement starts or stops at once. Her own moves in `klementine_desktop/moves.py` are short and good to
 copy from. Give yours one of their names and it takes that place: `cheer` is for finished work,
 `heartbeat` for being petted, `droop` for trouble, `stretch` for waking up, `yawn` for falling asleep.
 
 **See it before you show it.** This paints a move as twelve pictures, with your plugins loaded:
 
 ```bash
-tools/render.py move flip /tmp/flip.png ~/.config/klementine-buddy/plugins/flip.py
+tools/render.py move flip /tmp/flip.png ~/.config/klementine-desktop/plugins/flip.py
 ```
 
 `klementine look /tmp/flip.png` shows them to her, and `klementine move flip` does it on the desktop.
@@ -204,7 +204,7 @@ def setup(her):
 
 ## Faces and shapes
 
-A face is a shape and some channels. Her own are in `FACES` in `klementine_buddy/face.py`; the
+A face is a shape and some channels. Her own are in `FACES` in `klementine_desktop/face.py`; the
 channels, with what each one does, are in `REST` above them. A face names only what differs from rest.
 Use the name of one of her own (`happy`, `thinking`, `busy`, `asleep` ...) to change how she looks
 when she does that.

@@ -1,4 +1,4 @@
-# Agents: klementine.buddy
+# Agents: Klementine Desktop
 
 A small companion with a terminal, at home on Ubuntu. Read README.md first. If you are to bring her to
 a computer, go to INSTALL.md. If you are her, working on your own source: this is you, and

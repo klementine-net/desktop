@@ -21,7 +21,7 @@ SETTLED = 8  # seconds after which a start counts as one that worked
 
 def supervise() -> int:
     source = Path(os.environ.get("KLEMENTINE_SOURCE") or HERE)
-    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "klementine-buddy"
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "klementine-desktop"
     good, next_good, log = data / "last-good", data / "next-good", data / "log.txt"
     data.mkdir(parents=True, exist_ok=True)
     child = None
@@ -76,5 +76,5 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["run"]:
         sys.exit(supervise())
     sys.path.insert(0, str(HERE))
-    from klementine_buddy.cli import main
+    from klementine_desktop.cli import main
     sys.exit(main(sys.argv[1:]))
