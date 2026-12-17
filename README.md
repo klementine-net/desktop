@@ -166,9 +166,9 @@ is in one file, [`system.py`](klementine_desktop/system.py).
 
 - **Not a chat window.** [Clippy](https://github.com/felixrieseberg/clippy), a homage to the old one, lets you
   chat with models that run on your own computer. She does things on it.
-- **Not a server for your messengers.** [OpenClaw](https://github.com/openclaw/openclaw) is an assistant you
-  write to from WhatsApp, Telegram and many more, with a large set of tools. She is where you are working, has one
-  tool, and is small enough to know and change all of herself. By default she asks before every command, in plain words.
+- **Not built for everybody.** [OpenClaw](https://github.com/openclaw/openclaw) brings a large set of tools and
+  answers on WhatsApp, Telegram and many more, so that it fits everyone. She brings one tool. What you want beyond
+  that she writes herself, for you and nobody else.
 - **Not dictation.** [Whisper](https://github.com/openai/whisper) and the apps built on such models turn your
   voice into text. For her that is only the beginning: it is how she hears you.
 
