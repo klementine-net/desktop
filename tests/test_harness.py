@@ -137,7 +137,7 @@ class Turns(OwnFolders):
 
     def test_she_shortens_her_own_transcript(self):
         path = data_dir() / "transcript.json"
-        edit = (f"python3 - <<'E'\nimport json\np = {str(path)!r}\nt = json.load(open(p))\n"
+        edit = (f"python3 - <<'E'\nimport json\np = {path.as_posix()!r}\nt = json.load(open(p))\n"
                 "del t['messages'][:2]\njson.dump(t, open(p, 'w'))\nE")
         her = self.harness("First answer.", ("bash", edit), "Lighter.")
         her.turn("first question", Someone())
@@ -149,7 +149,7 @@ class Turns(OwnFolders):
 
     def test_a_broken_transcript_edit_changes_nothing(self):
         path = data_dir() / "transcript.json"
-        her = self.harness(("bash", f"echo nonsense > {path}"), "Hm.", "Still here.")
+        her = self.harness(("bash", f"echo nonsense > '{path.as_posix()}'"), "Hm.", "Still here.")
         her.turn("remember me", Someone())
         self.assertIn("was not taken over", json.dumps(self.server.requests[1]))
         self.assertIn("remember me", json.dumps(self.server.requests[1]))

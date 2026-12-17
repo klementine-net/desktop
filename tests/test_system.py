@@ -29,6 +29,8 @@ class Elsewhere(OwnFolders):
         patch.start()
         self.addCleanup(patch.stop)
 
+    @unittest.skipIf(os.name == "nt", "nothing of a Mac runs there")
+    @mock.patch.object(system, "command_folder", lambda: Path.home() / "brew/bin")  # on a Mac never the person's own command
     def test_on_a_mac_she_moves_in_and_out(self):
         self.on("mac")
         self.assertFalse(install.is_installed())
@@ -72,10 +74,10 @@ class Elsewhere(OwnFolders):
         with mock.patch.object(system, "write_link", link), \
                 mock.patch.object(system, "find_commands_in", lambda folder, wanted: path.append((folder, wanted))):
             install.install(Config())
-            her = [sys.executable, str(SOURCE / "klementine")]
+            her = system.starter(SOURCE / "klementine")
             self.assertEqual(links, {"Klementine.lnk": [*her, "start"], "Startup/Klementine.lnk": [*her, "run"]})
             self.assertEqual((programs / "Klementine.lnk").read_bytes()[22:26], b"\x89PNG")
-            self.assertIn(f'"{SOURCE}/klementine" %*', (data_dir() / "bin/klementine.cmd").read_text())
+            self.assertIn(f'{her[1]}" %*', (data_dir() / "bin/klementine.cmd").read_text())
             self.assertTrue(install.is_installed())
             install.uninstall()
         self.assertFalse(install.is_installed() or (programs / "Startup/Klementine.lnk").exists())
@@ -83,9 +85,10 @@ class Elsewhere(OwnFolders):
 
     def test_her_command_has_a_console_also_when_she_has_none(self):
         self.on("windows")
-        with mock.patch.object(sys, "executable", "/msys64/ucrt64/bin/pythonw.exe"):
+        folder = Path("/msys64/ucrt64/bin")
+        with mock.patch.object(sys, "executable", str(folder / "pythonw.exe")):
             system.own_command(SOURCE / "klementine", data_dir())
-        self.assertIn('"/msys64/ucrt64/bin/python.exe"', (data_dir() / "bin/klementine.cmd").read_text())
+        self.assertIn(f'"{folder / "python.exe"}"', (data_dir() / "bin/klementine.cmd").read_text())
 
     def test_where_she_holds_the_keys_the_first_free_ones_count(self):
         self.on("mac")
@@ -162,7 +165,8 @@ class Elsewhere(OwnFolders):
 
     def test_a_mac_finds_homebrew_and_windows_its_home(self):
         self.on("mac")
-        self.assertEqual(system.around_bash({"PATH": "/bin"}, Path("/her"))["PATH"], "/bin:/opt/homebrew/bin:/usr/local/bin:/her")
+        self.assertEqual(system.around_bash({"PATH": "/bin"}, Path("/her"))["PATH"],
+                         os.pathsep.join(["/bin", "/opt/homebrew/bin", "/usr/local/bin", str(Path("/her"))]))
         self.on("windows")
         self.assertEqual(system.around_bash({"PATH": "x"}, Path("/her"))["HOME"], str(Path.home()))
         self.assertIn(str(Path(sys.executable).parent), system.around_bash({"PATH": "x"}, Path("/her"))["PATH"])  # SoX is there
@@ -215,8 +219,8 @@ class ThePipe(OwnFolders):
 
     def setUp(self):
         super().setUp()
-        address = str(self.home / "run/pipe")
-        for patch in (mock.patch.object(remote.Pipe, "address", lambda self: address),
+        own, here = remote.Pipe.address, str(self.home / "run/pipe")
+        for patch in (mock.patch.object(remote.Pipe, "address", own if os.name == "nt" else lambda self: here),
                       mock.patch.object(remote, "_door", remote.Pipe)):
             patch.start()
             self.addCleanup(patch.stop)
@@ -234,7 +238,7 @@ class ThePipe(OwnFolders):
         ears = remote.Ears(lambda request: heard.append(request) or "in")
         self.addCleanup(ears.close)
         key = data_dir() / "door.key"
-        self.assertEqual(key.stat().st_mode & 0o777, 0o600)
+        self.assertOnlyForYou(key)
         right = key.read_bytes()
         key.write_bytes(b"x" * 32)
         with self.assertRaises(Problem) as caught:

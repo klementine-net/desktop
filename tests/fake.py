@@ -111,7 +111,7 @@ class OwnFolders(unittest.TestCase):
     """A test that never sees the person's own settings, keys or conversation."""
 
     def setUp(self):
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # Windows keeps what is still in use
         self.addCleanup(folder.cleanup)
         self.home = Path(folder.name)
         before = dict(os.environ)
@@ -126,7 +126,11 @@ class OwnFolders(unittest.TestCase):
         for name in ("config", "data", "run", "home"):
             (self.home / name).mkdir()
         os.environ.update(XDG_CONFIG_HOME=str(self.home / "config"), XDG_DATA_HOME=str(self.home / "data"),
-                          XDG_RUNTIME_DIR=str(self.home / "run"), HOME=str(self.home / "home"))
+                          XDG_RUNTIME_DIR=str(self.home / "run"), HOME=str(self.home / "home"), USERPROFILE=str(self.home / "home"))
+
+    def assertOnlyForYou(self, file):
+        if os.name != "nt":  # Windows knows no modes; a home folder is closed to others there
+            self.assertEqual(file.stat().st_mode & 0o777, 0o600)
 
     def serve(self, *script):
         server = Server(*script)

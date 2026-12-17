@@ -216,7 +216,7 @@ class Visit:
     def obeys_a_terminal(self):
         """`klementine` works in a new terminal, a command can be added, and she starts again from her source"""
         def told(words):
-            done = subprocess.run(self.hands.shell(f"klementine {words}"), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+            done = subprocess.run(self.hands.shell(f"klementine {words}"), cwd=HOME, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
             if done.returncode:
                 raise Broken(f"klementine {words}: {done.stdout[-500:]} {done.stderr[-500:]}")
             return done.stdout
@@ -266,7 +266,7 @@ class Visit:
         left = [str(place) for place in PLACES if place.exists()]
         if done.returncode or left:
             raise Broken(f"Left behind: {left}. {done.stdout} {done.stderr}")
-        if not subprocess.run(self.hands.shell("klementine --version"), capture_output=True, timeout=60).returncode:
+        if not subprocess.run(self.hands.shell("klementine --version"), cwd=HOME, capture_output=True, timeout=60).returncode:
             raise Broken("A new terminal still finds `klementine`")
         self.hands.neighbour(self.page) if sys.platform == "darwin" else self.hands.press("escape")
         before = len(self.server.requests)

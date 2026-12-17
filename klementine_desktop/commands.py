@@ -84,7 +84,7 @@ def add(plugins: Plugins, rest: str) -> str:
         said = f"{'Changed' if target.exists() else 'Added'}. `/{name}` asks me that from now on."
         content = words + "\n"
     folder.mkdir(parents=True, exist_ok=True)
-    target.write_text(content, "utf-8")
+    target.write_text(content, "utf-8", newline="\n")
     plugins.sync()
     made = plugins.all.get(target.stem)
     if not made:

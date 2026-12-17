@@ -62,7 +62,7 @@ class PluginFiles(OwnFolders):
 
     def save(self, name, text):
         path = self.folder / f"{name}.py"
-        path.write_text(text)
+        path.write_text(text, "utf-8")
         self.saved += 1
         os.utime(path, (time.time(), time.time() + self.saved))
         return self.plugins.sync()
@@ -148,7 +148,7 @@ class PluginFiles(OwnFolders):
         from klementine_desktop.config import SOURCE
         for path in sorted((SOURCE / "examples/plugins").glob("*.py")):
             with self.subTest(path.name):
-                plugin = self.save(path.stem, path.read_text())[0]
+                plugin = self.save(path.stem, path.read_text("utf-8"))[0]
                 self.assertEqual(plugin.trouble, "")
                 self.assertTrue(plugin.about)
                 self.app.motion.draw(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 100, 100)))

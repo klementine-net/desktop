@@ -5,9 +5,10 @@ import subprocess
 import sys
 import textwrap
 import unittest
+import unittest.mock
 from pathlib import Path
 
-from klementine_desktop import install, remote, voice
+from klementine_desktop import install, remote, system, voice
 from klementine_desktop.config import SOURCE, Config, data_dir
 from klementine_desktop.problem import Problem
 
@@ -82,7 +83,7 @@ class Voice(OwnFolders):
 
     def test_a_program_can_write_it_down(self):
         config = Config({"voice": {"engine": "command", "command": ["echo", "you said", "{file}"]}})
-        self.assertEqual(voice.write_down(config, Path("/a.wav")), "you said /a.wav")
+        self.assertEqual(voice.write_down(config, Path("/a.wav")), f"you said {Path('/a.wav')}")
 
     def test_a_refused_key_has_its_own_code(self):
         self.hears([(1, 6000), (2, 0)], (401, {"error": "no"}))
@@ -98,6 +99,7 @@ class Voice(OwnFolders):
             self.assertEqual(caught.exception.code, code)
 
 
+@unittest.skipIf(os.name == "nt", "Python has none on Windows; tests/test_system.py has the pipe")
 class Socket(OwnFolders):
     def test_carries_a_request_and_its_answer(self):
         self.assertFalse(remote.is_there())
@@ -112,7 +114,7 @@ class Socket(OwnFolders):
         with self.assertRaises(Problem) as caught:
             remote.send("fail")
         self.assertEqual((caught.exception.code, caught.exception.detail), ("bad_command", "No."))
-        self.assertEqual(os.stat(remote.socket_path()).st_mode & 0o777, 0o600)
+        self.assertOnlyForYou(remote.socket_path())
 
 
 class Installation(OwnFolders):
@@ -123,6 +125,7 @@ class Installation(OwnFolders):
     def files(self):
         return {name: place.exists() or place.is_symlink() for name, place in install._places().items()}
 
+    @unittest.skipUnless(sys.platform == "linux", "tests/test_system.py has the others")
     def test_moves_in_twice_and_out_again(self):
         self.assertFalse(install.is_installed())
         for _ in range(2):
@@ -133,6 +136,7 @@ class Installation(OwnFolders):
         install.uninstall()
         self.assertEqual(set(self.files().values()), {False})
 
+    @unittest.skipUnless(sys.platform == "linux", "tests/test_system.py has the others")
     def test_leaves_another_program_of_that_name_alone(self):
         command = install._places()["command"]
         command.parent.mkdir(parents=True)
@@ -142,8 +146,10 @@ class Installation(OwnFolders):
         self.assertEqual(command.read_text(), "something else")
 
     def test_names_keys_the_way_people_do(self):
-        self.assertEqual(install.readable("<Control>space"), "Ctrl+Space")
-        self.assertEqual(install.readable("<Super><Shift>k"), "Super+Shift+K")
+        for name, words in (("linux", "Super+Shift+K"), ("windows", "Win+Shift+K")):
+            with unittest.mock.patch.object(system, "NAME", name):
+                self.assertEqual(install.readable("<Control>space"), "Ctrl+Space")
+                self.assertEqual(install.readable("<Super><Shift>k"), words)
 
 
 class Launcher(OwnFolders):
@@ -202,7 +208,7 @@ class Commands(OwnFolders):
 
     def test_settings_are_written_once_and_only_for_you(self):
         path = Path(self.run_it("settings").stdout.strip())
-        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertOnlyForYou(path)
         path.write_text("name = 'K'")
         self.run_it("settings")
         self.assertEqual(path.read_text(), "name = 'K'")

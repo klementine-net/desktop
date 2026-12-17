@@ -11,6 +11,7 @@ import ctypes
 import os
 import platform
 import shutil
+import socket
 import signal
 import subprocess
 import sys
@@ -245,6 +246,16 @@ def bash() -> str:
     return str(found)
 
 
+def hang_up(line: socket.socket) -> None:
+    """Ends a connection another thread is waiting at."""
+    try:
+        socket.socket.shutdown(line, socket.SHUT_RDWR)  # of the line itself: encryption would want to say goodbye first
+        if NAME == "windows":  # there, the other thread waits on until the line is gone
+            socket.close(line.detach())
+    except OSError:
+        pass  # already over
+
+
 def _paths(environment: dict[str, str]) -> list[str]:
     """Where programs are."""
     # A Mac does not tell a program that starts with the desktop about Homebrew, and Windows nobody about MSYS2.
@@ -260,6 +271,7 @@ def around_bash(environment: dict[str, str], own: Path) -> dict[str, str]:
     if NAME == "windows":  # without these, MSYS2 forgets the PATH, the folder and where home is
         changed.pop("ORIGINAL_PATH", None)  # from a shell of MSYS2 she was started in: it would count instead of this PATH
         changed.update(MSYSTEM="UCRT64", MSYS2_PATH_TYPE="inherit", CHERE_INVOKING="1", HOME=str(Path.home()))
+        changed.setdefault("PYTHONUTF8", "1")  # or Python there reads and writes in the code page of the country
     return changed
 
 

@@ -10,13 +10,13 @@ from __future__ import annotations
 import http.client
 import json
 import random
-import socket
 import threading
 import time
 import urllib.error
 import urllib.request
 from typing import Callable, Iterator
 
+from . import system
 from .config import Config
 from .problem import Problem
 
@@ -209,12 +209,7 @@ def _opener(cancel: Cancel) -> urllib.request.OpenerDirector:
                 super().connect()
                 line = self.sock
 
-                def hang_up() -> None:
-                    try:
-                        socket.socket.shutdown(line, socket.SHUT_RDWR)
-                    except OSError:
-                        pass  # already over
-                cancel.while_running(hang_up)
+                cancel.while_running(lambda: system.hang_up(line))
         return Connection
 
     class Http(urllib.request.HTTPHandler):

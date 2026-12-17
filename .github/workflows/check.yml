@@ -11,12 +11,13 @@ env:
 
 jobs:
   linux:
+    strategy: { fail-fast: false, matrix: { more: ["--no-install-recommends", ""] } }
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - run: >-
-          sudo apt-get update && sudo apt-get install --yes --no-install-recommends python3-gi python3-gi-cairo
-          gir1.2-gtk-3.0 alsa-utils xvfb gnome-shell gnome-settings-daemon gnome-text-editor xwayland libgl1-mesa-dri
+          sudo apt-get update && sudo apt-get install --yes ${{ matrix.more }} python3-gi python3-gi-cairo
+          gir1.2-gtk-3.0 alsa-utils xvfb gnome-shell gnome-settings-daemon gnome-text-editor xwayland libgl1-mesa-dri libgtk-3-bin
       - run: tests/desktop.sh /usr/bin/python3 -m tests.person
       - run: xvfb-run /usr/bin/python3 -m unittest
         if: ${{ !cancelled() }}
@@ -24,10 +25,11 @@ jobs:
         if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
-        with: { name: ubuntu, path: out/person }
+        with: { name: "ubuntu${{ matrix.more }}", path: out/person }
 
   macos:
-    runs-on: macos-latest
+    strategy: { fail-fast: false, matrix: { on: [macos-latest, macos-15-intel] } }
+    runs-on: ${{ matrix.on }}
     steps:
       - uses: actions/checkout@v7
       - run: /usr/bin/python3 -m tests.person # Apple's Python, the only one a new Mac has
@@ -40,7 +42,7 @@ jobs:
         continue-on-error: true # they were written for Linux
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
-        with: { name: macos, path: out/person }
+        with: { name: "${{ matrix.on }}", path: out/person }
 
   windows:
     runs-on: windows-latest

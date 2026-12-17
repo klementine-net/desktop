@@ -1,5 +1,4 @@
 import os
-import stat
 
 from klementine_desktop.config import Config, config_path, write_first_config
 from klementine_desktop.problem import Problem
@@ -19,7 +18,7 @@ class Settings(OwnFolders):
 
     def test_the_first_file_is_the_defaults_and_private(self):
         path = write_first_config()
-        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+        self.assertOnlyForYou(path)
         self.assertEqual(Config.load().values, Config().values)
         path.write_text("name = 'Kim'\n")
         write_first_config()

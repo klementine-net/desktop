@@ -27,5 +27,6 @@ export XAUTHORITY=$(ls "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.* | head -1)
 /usr/libexec/gsd-media-keys > /dev/null 2>&1 & keys=$!
 sleep 2
 "$@" 2>&3; came=$?
+[ $came = 0 ] || grep -v "^dbus-daemon" "$XDG_RUNTIME_DIR/shell.log" | tail -40 >&3
 kill $settings $keys $shell $bus 2>/dev/null; wait 2>/dev/null
 exit $came' _ "$@" 3>&2 2> "$XDG_RUNTIME_DIR/desktop.log"

@@ -54,6 +54,18 @@ class Examples(OwnFolders):
         self.app.land()
         return out[0].code if isinstance(out[0], Problem) else out[0]
 
+    def test_reads_aloud_with_the_voice_of_each_system(self):
+        self.use("read_aloud", {})
+        [speak] = self.plugin.her.listeners["answered"]
+        for system, program in (("linux", "spd-say"), ("darwin", "say"), ("win32", "powershell.exe")):
+            with unittest.mock.patch("sys.platform", system), unittest.mock.patch("subprocess.Popen") as start:
+                speak("**Grüße** from `her`")
+                (command,), more = start.call_args
+                self.assertEqual(command[0], program)
+                self.assertIn("Grüße from her", more["env"]["HER_WORDS"] if system == "win32" else command[-1])
+                self.assertEqual(self.say("hush"), "Quiet now.")
+                self.assertEqual(start.return_value.terminate.called, system != "linux")
+
     def test_weather(self):
         self.use("weather", {"geocoding": LISBON, "forecast": week(13, 55, 35, 0, 80, 10, 0)})
         said = self.say("weather", "Lisbon")
@@ -104,7 +116,7 @@ class Examples(OwnFolders):
     def test_dates_are_read_the_way_people_write_them(self):
         self.use("dates", {})
         namespace = {}  # the function by itself: what a plugin keeps is only what it gave her
-        exec(compile((SOURCE / "examples/plugins/dates.py").read_text(), "dates.py", "exec"), namespace)
+        exec(compile((SOURCE / "examples/plugins/dates.py").read_text("utf-8"), "dates.py", "exec"), namespace)
         today = datetime.date(2026, 12, 17)  # a Thursday
         for text, day in {"": "2026-12-17", "Tomorrow": "2026-12-18", "24 december": "2026-12-24", "Dec 24th": "2026-12-24",
                           "the 24th of December, 2027": "2027-12-24", "24.12.": "2026-12-24", "24.12.2027": "2027-12-24",
