@@ -105,6 +105,17 @@ class Updating(Copies):
         self.assertEqual((self.log(), self.read("b.txt"), self.read("a.txt")), (["mine", "second", "first"], "x\nmine\nand more\n", "one\nTWO\nthree\n"))
         self.assertEqual(self.git(self.copy, "log", "-1", "--format=%an"), "A person")
 
+    def test_a_copy_on_another_branch_of_hers_gets_that_branch(self):
+        self.git(self.hers, "switch", "--quiet", "--create", "next")
+        self.publish("next one", {"n.txt": "1\n"})
+        self.git(self.copy, "fetch", "--quiet", "origin")
+        self.git(self.copy, "switch", "--quiet", "--track", "origin/next")
+        self.publish("next two", {"n.txt": "2\n"})
+        self.git(self.hers, "switch", "--quiet", "main")
+        self.publish("on main only", {"m.txt": "m\n"})
+        self.assertTrue(update(self.copy).changed)
+        self.assertEqual((self.log()[0], self.read("n.txt"), (self.copy / "m.txt").exists()), ("next two", "2\n", False))
+
     def test_a_commit_that_her_newest_version_has_too_is_no_change_any_more(self):
         self.commit("the same as hers", {"a.txt": "one\nTWO\nthree\n"})
         self.assertTrue(update(self.copy).changed)

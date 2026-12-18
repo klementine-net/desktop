@@ -82,8 +82,11 @@ def git() -> tuple[str, dict[str, str]]:
     around = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     if system.NAME == "windows":
         tools = Path(sys.executable).resolve().parents[2] / "usr/bin"
-        if (tools / "git.exe").is_file():  # its helpers find their parts only with this folder on the PATH
-            return str(tools / "git.exe"), {**around, "PATH": f"{tools}{os.pathsep}{around.get('PATH', '')}", "HOME": str(Path.home())}
+        if (tools / "git.exe").is_file():
+            # Its helpers find their parts only with this folder on the PATH. And a program of MSYS2 that Windows starts expands
+            # what it is given like a shell would (`stash@{0}` arrives as `stash@0`): noglob hands every word over as it is.
+            return str(tools / "git.exe"), {**around, "PATH": f"{tools}{os.pathsep}{around.get('PATH', '')}", "HOME": str(Path.home()),
+                                            "MSYS": " ".join(filter(None, [around.get("MSYS"), "noglob"]))}
     found = shutil.which("git")
     if not found:
         raise Problem("update_no_git", "I get my newest version with git, and there is no git on this computer."
@@ -204,7 +207,8 @@ class Copy:
         if not branch:
             raise Problem("update_no_branch", "This copy is on no branch, so I can't tell what its newest version would be. "
                           "`git switch main` in my folder puts it on one.")
-        newest, remote = self.said("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"), self.said("config", "--get", f"branch.{branch}.remote")
+        # No word given to git has a brace in it, `@{u}` neither: see `git()`.
+        newest, remote = self.said("for-each-ref", "--format=%(upstream:short)", f"refs/heads/{branch}"), self.said("config", "--get", f"branch.{branch}.remote")
         if not newest:
             newest, remote = self.said("rev-parse", "--abbrev-ref", "origin/HEAD"), "origin"
         if not newest:
@@ -246,7 +250,7 @@ class Copy:
         """Drops the stash, now that what was in it is in the files again."""
         stashes = self.said("stash", "list", "--format=%H").split()
         if kept and kept in stashes:
-            self("stash", "drop", "--quiet", f"stash@{{{stashes.index(kept)}}}")
+            self("stash", "drop", "--quiet", str(stashes.index(kept)))  # the number alone names it, like stash@{n}
 
     def earlier(self, path: Path) -> set[str] | None:
         """Every content this file ever had here, as git names contents. None when this copy does not have all of its history."""
