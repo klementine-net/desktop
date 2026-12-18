@@ -25,4 +25,5 @@ on this repository's page. Say which commit you have (`git log -1`), which syste
 ## What happens then
 
 You hear back from a person. The fix goes to `main`, the only version that gets fixes, and names you if you
-like. Please keep the problem to yourself until the fix is there.
+like. `klementine update` brings it to everybody who has her. Please keep the problem to yourself until the fix
+is there.

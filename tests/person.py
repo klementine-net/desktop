@@ -310,7 +310,7 @@ class Visit:
             time.sleep(1.2)
             self.hands.click(*sign("menu"))
             until(lambda: "bubble: menu" in state(), 5, lambda: f"There is no menu. {state()}")
-            for _ in range(2):  # past a new conversation and the settings
+            for _ in range(3):  # past a new conversation, the settings and Update
                 self.hands.press("tab")
             self.hands.press("enter")
             until(lambda: "hidden: yes" in state(), 5, lambda: f"She did not hide. {state()}")

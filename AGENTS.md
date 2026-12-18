@@ -22,6 +22,7 @@ a computer, go to INSTALL.md. If you are her, working on your own source: this i
 | `tray.py` | Her face in the tray and its menu, where she is while she is hidden. |
 | `keys.py` | Her shortcuts on macOS and Windows, where she holds them herself while she runs. |
 | `check.py` | What has to work before `klementine reload` restarts her. |
+| `update.py`, `changes.py`, `CHANGELOG.md` | `klementine update`: her newest version with a copy's own changes on top, and what she says is new afterwards. Every step is git's, there is no model in it, and a step that fails leaves the copy as it was. |
 | `doctor.py`, `INSTALL.md` | What she needs from a computer, and how she comes to another one. |
 | `config.toml` | Every setting with its default and its explanation. The only place for defaults. |
 | `icon.svg`, `icon.png` | Her picture among the apps. The second is the first, 256 wide, for macOS and Windows. |
@@ -68,12 +69,25 @@ That depends on whose Klementine you are changing.
 first: GitHub runs all of it there, and its pictures are at the bottom of the run. Without the right to push
 there, it is a fork and a pull request: CONTRIBUTING.md.
 
+A change that a person who has her would notice gets its line in the top entry of `CHANGELOG.md`, in the same commit
+and in that person's words: she says these lines herself after an update. The entry on top is the version in
+`klementine_desktop/__init__.py`. A tag on `main` (`v0.1.0`) closes a version; the first line after it opens the next
+entry and raises the number, the last digit for a repair and the middle one for something new.
+
+What plugins lean on may change when that makes her better: the calls in `docs/plugins.md`, the `klementine ...`
+commands, the settings. Nothing is kept alive under its old name. Then the guide, the examples and their tests change
+in the same commit, and the line in `CHANGELOG.md` starts with `For plugins:` and says what it was called before and
+what it is called now. From that line she repairs the plugins a person has.
+
 **One person's copy**, when you are her, or change her for the person she lives with. The change is theirs:
 
 - Commit it on a branch of theirs, so that it can be taken back and `main` stays what everybody has. Once:
   `git switch -c mine --track origin/main`.
-- Her newest version comes in under their changes with `git pull --rebase`, then `klementine reload`. If the
-  two don't fit together, `git rebase --abort` leaves the copy as it was: say which change does not fit.
+- Her newest version comes in under their changes with `klementine update`, committed or not. If the two don't
+  fit together, it leaves the copy as it was and names the file. Then bring that change onto the newest version by
+  hand, and keep what it was for.
+- A plugin of theirs that no longer loads after an update is yours to repair: `klementine plugins` shows why, and
+  the lines of `CHANGELOG.md` that start with `For plugins:` say what is different.
 - To keep the changes somewhere else too, or to show them to others, the person needs a fork of their own
   to push that branch to. Ask before you make one: it is public, under their name.
 - What everybody should have is a pull request from that fork.

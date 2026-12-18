@@ -34,6 +34,8 @@ What a change comes with:
 
 - **Its test.** What README.md newly promises gets its step in `tests/person.py`, the first day with her.
 - **A picture**, when she looks or moves differently: `tools/render.py` paints her without a window.
+- **Its line in `CHANGELOG.md`**, when a person who has her would notice it. She says these lines herself after an
+  update, so write them for that person. AGENTS.md has the rules, also for a change to what plugins call.
 - **Commits** with a gitmoji and a sentence that says what is different now.
 - **No new dependency.** She has to be able to change herself without installing anything.
 
