@@ -220,7 +220,7 @@ class Examples(Copies):
         for old in (b'"""/wave"""\n', b'"""/wave"""\r\n'):
             self.mine.write_bytes(old)
             told = {}
-            self.assertEqual(commands.refresh(self.plugins, told), ["Your wave is my newer one now."])
+            self.assertEqual(commands.refresh(self.plugins, told), ["Your wave is the newer one now."])
             self.assertEqual((self.mine.read_bytes(), told), (b'"""/wave twice"""\n', {}))
             self.assertEqual(commands.refresh(self.plugins, told), [])
 

@@ -11,6 +11,7 @@ was broken. `python3 -m tests.person starts moves_in` tries only these.
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -287,6 +288,76 @@ class Visit:
         time.sleep(4)
         until(resting, 15, "She did not come back")
 
+    def updates(self):
+        """She offers to repair a plugin that does not load; `klementine update` keeps what a copy changed, and she says what is new"""
+        def git(where, *words):
+            done = subprocess.run(["git", "-C", str(where), "-c", "user.name=A person", "-c", "user.email=person@example.invalid", *words],
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+            if done.returncode:
+                raise Broken(f"git {' '.join(words)}: {done.stderr[-500:]}")
+            return done.stdout.strip()
+
+        def add(path, text):
+            path.write_text(path.read_text("utf-8") + text, encoding="utf-8", newline="\n")
+
+        self.leave()
+        # Her source as it is published, and a person's copy of it: this checkout stays as it is.
+        hers, copy, added = HOME / "klementine-published", HOME / "klementine-copy", CONFIG / "plugins/party_hat.py"
+        for folder in (hers, copy):
+            shutil.rmtree(folder, ignore_errors=True)
+        shutil.copytree(SOURCE, hers, ignore=shutil.ignore_patterns(".git", "out", "__pycache__", ".idea"))
+        git(hers, "init", "--quiet", "--initial-branch", "main")
+        git(hers, "add", "--all")
+        git(hers, "commit", "--quiet", "--message", "first")
+        git(HOME, "clone", "--quiet", str(hers), str(copy))
+        log = hers / "CHANGELOG.md"
+        log.write_text(log.read_text("utf-8").replace("## ", "## 9.9.9\n\n- She can juggle.\n\n## ", 1), encoding="utf-8", newline="\n")
+        add(hers / "examples/plugins/party_hat.py", "# a newer hat\n")
+        git(hers, "commit", "--quiet", "--all", "--message", "second")
+        add(copy / "README.md", "\nA line of my own.\n")  # changed and never committed
+        added.parent.mkdir(parents=True, exist_ok=True)
+        added.unlink(missing_ok=True)  # the hat would lift her bubble
+        broken = CONFIG / "plugins/broken.py"
+        broken.write_text('"""Calls what she does not have."""\n\n\ndef setup(her):\n    her.nod_at_everybody()\n', encoding="utf-8")
+
+        def told(*words):
+            return subprocess.run([str(copy / START[0].rsplit(os.sep, 1)[-1]), *words], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=300)
+        started = told()
+        if started.returncode:
+            raise Broken(f"The copy did not start: {started.stdout[-500:]} {started.stderr[-500:]}")
+        until(resting, 30, "She did not come from the copy")
+        until(lambda: "bubble: help" in state(), 15, lambda: f"She did not offer to repair the plugin that does not load. {state()}")
+        time.sleep(1.5)
+        self.hands.picture(PICTURES / "repair.png")
+        before = len(self.server.requests)
+        self.server.script.append("It runs again.")
+        x, y = where()
+        self.hands.click(x, y - 140)
+        until(lambda: len(self.server.requests) > before, 10, "Repair did not reach the model")
+        if "broken" not in json.dumps(self.server.requests[before]["messages"][-1]):
+            raise Broken(f"The model was not told which plugin: {json.dumps(self.server.requests[before]['messages'][-1])[-300:]}")
+        until(resting, 10, "She did not come to an end")
+        broken.unlink()
+        shutil.copyfile(SOURCE / "examples/plugins/party_hat.py", added)  # as `/add party_hat` left it
+        time.sleep(2)
+        done = told("update")
+        if done.returncode or "She can juggle." not in done.stdout or "Restarting" not in done.stdout:
+            raise Broken(f"klementine update said: {done.stdout[-600:]} {done.stderr[-600:]}")
+        time.sleep(4)
+        until(resting, 40, "She did not come back")
+        until(lambda: "bubble: note" in state(), 15, lambda: f"She did not say what is new. {state()}")
+        time.sleep(1)
+        self.hands.picture(PICTURES / "updated.png")
+        if git(copy, "log", "-1", "--format=%s") != "second" or "A line of my own." not in (copy / "README.md").read_text("utf-8"):
+            raise Broken(f"The copy is on {git(copy, 'log', '-1', '--format=%s')!r}, and git says: {git(copy, 'status', '--short')!r}")
+        if b"# a newer hat" not in added.read_bytes():
+            raise Broken("The example that was added is still the old one")
+        if "This is my newest version" not in told("update").stdout:
+            raise Broken("A second update found something again")
+        self.leave()
+        shutil.copyfile(SOURCE / "examples/plugins/party_hat.py", added)  # her own checkout knows no newer hat
+
     def comes_with_the_desktop(self):
         """What starts her with the desktop starts her, and the shortcut is there again"""
         self.leave()
@@ -397,7 +468,7 @@ class Visit:
 
 
 PROMISES = ("starts", "comes_quietly", "moves_in", "hears_the_shortcut", "asks_first", "does_it", "gives_back", "closes", "lets_clicks_through", "looks", "stops",
-            "listens", "obeys_a_terminal", "comes_with_the_desktop", "hides", "goes_when_told", "is_an_app", "moves_out")
+            "listens", "obeys_a_terminal", "updates", "comes_with_the_desktop", "hides", "goes_when_told", "is_an_app", "moves_out")
 
 
 def main():

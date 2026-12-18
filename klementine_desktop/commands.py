@@ -132,7 +132,7 @@ def refresh(plugins: Plugins, told: dict[str, str]) -> list[str]:
         if untouched:
             mine.write_text(example.path.read_text("utf-8"), "utf-8", newline="\n")
             told.pop(stem, None)
-            said.append(f"Your {example.name} is my newer one now.")
+            said.append(f"Your {example.name} is the newer one now.")
         elif told.get(stem) != newest:
             told[stem] = newest
             said.append(f"There is a newer {example.name} than yours. Yours has changes of your own, so it stays as it is.")
