@@ -55,6 +55,18 @@ jobs:
         if: ${{ !cancelled() }}
       - run: C:\msys64\ucrt64\bin\python.exe -m unittest
         if: ${{ !cancelled() }}
+      - name: Her folder as the README's download, and its first update
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        run: |
+          Invoke-WebRequest "https://github.com/${{ github.repository }}/archive/${{ github.sha }}.zip" -OutFile "$env:RUNNER_TEMP\her.zip"
+          Expand-Archive "$env:RUNNER_TEMP\her.zip" "$env:RUNNER_TEMP\her"
+          $folder = (Get-ChildItem "$env:RUNNER_TEMP\her")[0].FullName
+          Get-Content "$folder\klementine_desktop\commit"
+          $said = & "$folder\klementine.cmd" update
+          $said
+          if ($LASTEXITCODE -ne 0 -or -not ($said -match "This is my newest version")) { exit 1 }
+          git -C $folder status --short --branch
+          if (git -C $folder status --porcelain) { exit 1 }
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: windows, path: out/person }
