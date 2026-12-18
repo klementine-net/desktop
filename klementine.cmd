@@ -1,9 +1,9 @@
 @echo off
 rem Starts Klementine on Windows: double-click it, or run it with what you would give `klementine`.
-rem She needs the Python, the window toolkit and the bash of MSYS2. What is missing it gets, if you say yes.
+rem She needs the Python, the window toolkit, the bash and the git of MSYS2. What is missing it gets, if you say yes.
 setlocal
 chcp 65001 >nul
-set "PARTS=mingw-w64-ucrt-x86_64-gtk3 mingw-w64-ucrt-x86_64-python-gobject mingw-w64-ucrt-x86_64-python-cairo mingw-w64-ucrt-x86_64-sox"
+set "PARTS=mingw-w64-ucrt-x86_64-gtk3 mingw-w64-ucrt-x86_64-python-gobject mingw-w64-ucrt-x86_64-python-cairo mingw-w64-ucrt-x86_64-sox git"
 
 call :find
 if defined ROOT goto parts
@@ -23,8 +23,8 @@ goto failed
 
 :parts
 set "PYTHON=%ROOT%\ucrt64\bin\python.exe"
-if exist "%PYTHON%" "%PYTHON%" -c "import cairo, gi; gi.require_version('Gtk', '3.0')" 2>nul && goto start
-echo She needs a few parts of MSYS2: Python, GTK and SoX.
+if exist "%PYTHON%" if exist "%ROOT%\usr\bin\git.exe" "%PYTHON%" -c "import cairo, gi; gi.require_version('Gtk', '3.0')" 2>nul && goto start
+echo She needs a few parts of MSYS2: Python, GTK, SoX and git.
 call :ask "Install them?"
 if errorlevel 2 goto failed
 "%ROOT%\usr\bin\bash.exe" -lc "pacman -Sy --needed --noconfirm %PARTS%"

@@ -1,11 +1,14 @@
 """`klementine update`: her newest version, with what this copy changed put back on top. There is no model in it: every step
-is git's, and when one of them does not work, the copy is what it was before."""
+is git's, and when one of them does not work, the copy is what it was before. A folder that was downloaded becomes a git copy
+first, on the commit it is of."""
 
 from __future__ import annotations
 
 import hashlib
 import os
+import re
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -20,6 +23,12 @@ HER = {"GIT_AUTHOR_NAME": "Klementine", "GIT_AUTHOR_EMAIL": "klementine@localhos
        "GIT_COMMITTER_NAME": "Klementine", "GIT_COMMITTER_EMAIL": "klementine@localhost"}
 
 
+# Where a folder that was downloaded gets its history from. KLEMENTINE_PUBLISHED names another place: a fork, a mirror.
+PUBLISHED = "https://github.com/klementine-net/desktop.git"
+# In a downloaded folder this file holds the commit the folder is of: git writes it there (`.gitattributes`, export-subst).
+MARK = "klementine_desktop/commit"
+
+
 class Done(NamedTuple):
     changed: bool  # False: she had the newest already
     new: list[str]  # the lines of CHANGELOG.md that came with it
@@ -28,6 +37,7 @@ class Done(NamedTuple):
 def update(source: Path = SOURCE, check: Callable[[], None] | None = None) -> Done:
     """Gets what the branch of this copy follows and puts the copy's own changes on top, committed or not. `check` runs on the
     result. Whatever fails, a change that no longer fits or a check that does not pass, the copy is as it was."""
+    adopt(source)
     copy = Copy(source)
     newest = copy.fetch()
     if copy.ok("merge-base", "--is-ancestor", newest, "HEAD"):
@@ -67,24 +77,102 @@ def _listed(names: list[str]) -> str:
     return ", ".join(f"`{name}`" for name in names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
 
 
+def git() -> tuple[str, dict[str, str]]:
+    """The git she works with, and what it needs around it. On Windows it is the one of the MSYS2 her Python comes from."""
+    around = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    if system.NAME == "windows":
+        tools = Path(sys.executable).resolve().parents[2] / "usr/bin"
+        if (tools / "git.exe").is_file():  # its helpers find their parts only with this folder on the PATH
+            return str(tools / "git.exe"), {**around, "PATH": f"{tools}{os.pathsep}{around.get('PATH', '')}", "HOME": str(Path.home())}
+    found = shutil.which("git")
+    if not found:
+        raise Problem("update_no_git", "I get my newest version with git, and there is no git on this computer."
+                      + (" Start `klementine.cmd` in my folder: it asks whether it may get it." if system.NAME == "windows" else ""))
+    return found, around
+
+
+def adopt(source: Path = SOURCE) -> None:
+    """Makes a folder that was downloaded the git copy a clone would be: on the commit it is of, and what was changed in it
+    since is a change that was never committed. No file of the folder is touched, and `.git` is there only once it is whole."""
+    if (source / ".git").exists():
+        return
+    program, around = git()
+    mark, coming, origin = source / MARK, source / ".git-coming", os.environ.get("KLEMENTINE_PUBLISHED") or PUBLISHED
+    commit = mark.read_text("utf-8", errors="replace").strip() if mark.is_file() else ""
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
+        raise Problem("update_no_copy", f"{source} is not a git copy of me and does not say which version it is, so I can't tell what was "
+                      "changed in it. The README says how to get me again.")
+
+    def run(*words: str, before: tuple[str, ...] = ("--git-dir", ".git-coming")) -> subprocess.CompletedProcess:
+        try:
+            return subprocess.run([program, *before, *words], cwd=source, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  stdin=subprocess.DEVNULL, timeout=900, env=around, **system.quietly())
+        except subprocess.TimeoutExpired as exc:
+            raise Problem("update_failed", f"`git {' '.join(words)}` did not come to an end.") from exc
+
+    def must(*words: str, **how: tuple[str, ...]) -> str:
+        done = run(*words, **how)
+        if done.returncode:
+            raise Problem("update_failed", f"`git {' '.join(words)}` did not work: {done.stderr.strip() or 'git said nothing'}")
+        return done.stdout.strip()
+
+    files = ("--git-dir", ".git-coming", "--work-tree", ".")  # for the steps that look at the folder's files
+
+    _remove(coming)
+    try:
+        must("init", "--quiet", "--bare", ".git-coming", before=())
+        must("remote", "add", "origin", origin)
+        fetched = run("fetch", "--quiet", "origin")
+        if fetched.returncode:
+            why = (fetched.stderr.strip().splitlines() or ["git said nothing"])[-1]
+            raise Problem("update_unreachable", f"I can't get my newest version from {origin}: {why}")
+        has = run("for-each-ref", "--contains", commit, "--format=%(refname)", "refs/remotes/origin")
+        branches = [name.split("/", 3)[3] for name in has.stdout.split()] if has.returncode == 0 else []
+        if not branches:
+            raise Problem("update_no_copy", f"This folder is of a version that {origin} does not have ({commit[:10]}), so I can't tell "
+                          "what was changed in it. The README says how to get me again.")
+        branch = "main" if "main" in branches else branches[0]
+        must("update-ref", f"refs/heads/{branch}", commit)
+        must("symbolic-ref", "HEAD", f"refs/heads/{branch}")
+        for name, value in (("core.bare", "false"), ("core.logallrefupdates", "true"), ("core.autocrlf", "false"),
+                            (f"branch.{branch}.remote", "origin"), (f"branch.{branch}.merge", f"refs/heads/{branch}")):
+            must("config", name, value)
+        must("reset", "--quiet", before=files)  # git now knows every file of that commit, and sees what is different here
+        run("checkout", "--quiet", "--", MARK, before=files)  # the mark as a clone has it
+        os.replace(coming, source / ".git")
+    except BaseException:
+        _remove(coming)
+        raise
+
+
+def _remove(folder: Path) -> None:
+    """Takes a folder away, also git's files, which Windows keeps while they are read-only."""
+    def again(function: Callable, path: str, _: object) -> None:
+        os.chmod(path, stat.S_IWRITE)
+        function(path)
+
+    if folder.exists():
+        shutil.rmtree(folder, **({"onexc": again} if sys.version_info >= (3, 12) else {"onerror": again}))
+
+
 class Copy:
     """Her source, as the git copy it is."""
 
     def __init__(self, source: Path = SOURCE):
-        self.source, self.env = source, {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-        if not shutil.which("git"):
-            raise Problem("update_no_git", "I get my newest version with git, and there is no git on this computer.")
-        top = self.said("rev-parse", "--show-toplevel")
-        if not top or Path(top).resolve() != source.resolve():
+        self.source = source
+        self.git, self.env = git()
+        top = self("rev-parse", "--show-cdup")  # nothing, at the top of a copy
+        if top.returncode or top.stdout.strip():
             raise Problem("update_no_copy", f"{source} is not a git copy of me, so there is nothing I could get the newest version from. "
-                          "INSTALL.md says how to get one.")
+                          "The README says how to get me again.")
         if not self.ok("var", "GIT_COMMITTER_IDENT"):
             self.env.update(HER)
-        self.folder = Path(self.said("rev-parse", "--absolute-git-dir"))
+        folder = Path(self.said("rev-parse", "--git-dir"))
+        self.folder = folder if folder.is_absolute() else source / folder
 
     def __call__(self, *words: str) -> subprocess.CompletedProcess:
         try:
-            return subprocess.run(["git", "-C", str(self.source), *words], capture_output=True, text=True, encoding="utf-8", errors="replace",
+            return subprocess.run([self.git, "-C", str(self.source), *words], capture_output=True, text=True, encoding="utf-8", errors="replace",
                                   stdin=subprocess.DEVNULL, timeout=180, env=self.env, **system.quietly())
         except subprocess.TimeoutExpired as exc:
             raise Problem("update_failed", f"`git {' '.join(words)}` did not come to an end.") from exc

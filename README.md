@@ -29,7 +29,8 @@ cd klementine-desktop
 double-click `klementine.cmd` in it.
 
 Ubuntu has everything she needs. On a Mac and on Windows she first asks whether she may get it: Python, the window
-toolkit GTK and SoX for the microphone, from Homebrew or from [MSYS2](https://www.msys2.org). That takes a few minutes, once.
+toolkit GTK, SoX for the microphone and, on Windows, git, from Homebrew or from [MSYS2](https://www.msys2.org). That takes
+a few minutes, once.
 On a Mac with an Intel chip Homebrew builds most of it on the spot, which takes far longer.
 
 She pops up and asks whether she may move in. If you let her, she starts with your desktop, appears

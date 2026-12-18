@@ -37,7 +37,7 @@ class Problem(Exception):
         "update_follows_nothing": "the branch of her copy follows nothing, so there is no newest version to get",
         "update_in_the_way": "a file that is not hers has the name of one her newest version brings",
         "update_no_branch": "her copy is on no branch",
-        "update_no_copy": "her folder is not a git copy of her",
+        "update_no_copy": "her folder is not a git copy of her, and does not say which version of her it is",
         "update_no_git": "there is no git on this computer",
         "update_unreachable": "no connection to where her newest version is",
         "voice_failed": "the voice could not be turned into text",

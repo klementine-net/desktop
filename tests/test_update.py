@@ -1,16 +1,18 @@
 """`klementine update` on real git copies: her newest version comes in, what the copy changed stays, and whatever goes wrong
 leaves the copy as it was."""
 
+import io
 import os
 import shutil
 import subprocess
+import tarfile
 import unittest
 from unittest import mock
 
 from klementine_desktop import changes, commands
 from klementine_desktop.plugins import Plugins
 from klementine_desktop.problem import Problem
-from klementine_desktop.update import Copy, content, update
+from klementine_desktop.update import MARK, Copy, content, update
 
 from .fake import OwnFolders
 from .test_plugins import App
@@ -192,6 +194,84 @@ class Refusing(Copies):
         subprocess.run(["git", "-C", str(self.copy), "-c", "user.name=A person", "-c", "user.email=person@example.invalid", "rebase", "origin/main"],
                        capture_output=True)
         self.refused("update_busy")
+
+
+class Downloaded(Copies):
+    """Her folder as a download: every file of one commit, the commit written into it, and no `.git`. The README gets her
+    that way on Windows."""
+
+    def setUp(self):
+        super().setUp()
+        self.publish("third", {".gitattributes": f"{MARK} export-subst\n", MARK: "$Format:%H$\n"})
+        self.of = self.git(self.hers, "rev-parse", "HEAD")
+        self.copy = self.home / "folder"
+        packed = subprocess.run(["git", "-C", str(self.hers), "archive", "--format=tar", "HEAD"], capture_output=True, check=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(packed)) as files:
+            files.extractall(self.copy, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+        os.environ["KLEMENTINE_PUBLISHED"] = str(self.hers)
+        self.publish("fourth", {"a.txt": "one\nTWO\nthree\nfour\n", "CHANGELOG.md": SECOND.replace("- She waves.", "- She waves.\n- She bows.")})
+
+    def files(self):
+        return {str(path.relative_to(self.copy)): path.read_bytes() for path in sorted(self.copy.rglob("*")) if path.is_file()}
+
+    def refused(self, code):
+        before = self.files()
+        with self.assertRaises(Problem) as caught:
+            update(self.copy)
+        self.assertEqual(caught.exception.code, code, caught.exception.detail)
+        self.assertEqual(self.files(), before)  # no `.git` either, and nothing half made
+        return caught.exception.detail
+
+    def test_the_folder_says_which_commit_it_is_of(self):
+        self.assertEqual(self.read(MARK).strip(), self.of)
+        self.assertFalse((self.copy / ".git").exists())
+
+    def test_becomes_a_copy_on_its_commit_and_gets_the_newest_version(self):
+        done = update(self.copy)
+        self.assertEqual((done.changed, done.new), (True, ["She bows."]))
+        self.assertEqual(self.log(), ["fourth", "third", "second", "first"])
+        self.assertEqual(self.git(self.copy, "status", "--porcelain"), "")
+        self.assertEqual(self.git(self.copy, "rev-parse", "--abbrev-ref", "@{u}"), "origin/main")
+        self.assertEqual(self.read(MARK), "$Format:%H$\n")
+        self.assertFalse(update(self.copy).changed)
+
+    def test_what_was_changed_in_the_folder_stays(self):
+        self.write(self.copy, {"b.txt": "x\nmine\n", "mine.txt": "my own\n"})
+        (self.copy / "c.txt").unlink()
+        self.assertTrue(update(self.copy).changed)
+        self.assertEqual((self.read("b.txt"), self.read("mine.txt"), self.read("a.txt")), ("x\nmine\n", "my own\n", "one\nTWO\nthree\nfour\n"))
+        self.assertEqual(self.git(self.copy, "status", "--porcelain").split(), ["M", "b.txt", "D", "c.txt", "??", "mine.txt"])
+        self.assertEqual(self.log()[0], "fourth")
+
+    def test_a_change_that_does_not_fit_leaves_every_file(self):
+        self.write(self.copy, {"a.txt": "one\nTWO\nthree\nmine\n"})
+        before = self.files()
+        with self.assertRaises(Problem) as caught:
+            update(self.copy)
+        self.assertEqual(caught.exception.code, "update_does_not_fit", caught.exception.detail)
+        after = {name: data for name, data in self.files().items() if name.split(os.sep)[0] != ".git"}
+        self.assertEqual({**after, MARK.replace("/", os.sep): b""}, {**before, MARK.replace("/", os.sep): b""})  # the mark is a clone's now
+        self.assertEqual((self.log()[0], self.git(self.copy, "status", "--porcelain").split()), ("third", ["M", "a.txt"]))
+
+    def test_a_folder_of_the_newest_version_becomes_a_copy_too(self):
+        shutil.rmtree(self.copy)
+        packed = subprocess.run(["git", "-C", str(self.hers), "archive", "--format=tar", "HEAD"], capture_output=True, check=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(packed)) as files:
+            files.extractall(self.copy, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+        self.assertFalse(update(self.copy).changed)
+        self.assertEqual((self.log()[0], self.git(self.copy, "status", "--porcelain")), ("fourth", ""))
+
+    def test_a_folder_that_does_not_say_its_commit(self):
+        self.write(self.copy, {MARK: "$Format:%H$\n"})  # copied out of a clone
+        self.assertIn("does not say which version", self.refused("update_no_copy"))
+
+    def test_a_folder_of_a_version_nobody_published(self):
+        self.write(self.copy, {MARK: "1234567890" * 4 + "\n"})
+        self.assertIn("1234567890", self.refused("update_no_copy"))
+
+    def test_a_source_that_can_not_be_reached(self):
+        os.environ["KLEMENTINE_PUBLISHED"] = str(self.home / "nowhere")
+        self.refused("update_unreachable")
 
 
 class Contents(Copies):

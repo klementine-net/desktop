@@ -74,7 +74,7 @@ takes longer than 25 minutes.
 MSYS one: its Python cannot open windows):
 
 ```bash
-pacman -S mingw-w64-ucrt-x86_64-gtk3 mingw-w64-ucrt-x86_64-python-gobject mingw-w64-ucrt-x86_64-python-cairo mingw-w64-ucrt-x86_64-sox
+pacman -S mingw-w64-ucrt-x86_64-gtk3 mingw-w64-ucrt-x86_64-python-gobject mingw-w64-ucrt-x86_64-python-cairo mingw-w64-ucrt-x86_64-sox git
 ```
 
 **Another Linux or BSD**: the same parts under their local names, an X server or XWayland, and a

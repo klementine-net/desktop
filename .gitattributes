@@ -2,3 +2,4 @@
 *.png binary
 *.gif binary
 *.cmd text eol=crlf
+klementine_desktop/commit export-subst

@@ -9,11 +9,13 @@ GitHub's, or the one tests/desktop.sh makes. A line for each promise, a picture 
 was broken. `python3 -m tests.person starts moves_in` tries only these.
 """
 
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import time
 import traceback
 from pathlib import Path
@@ -289,7 +291,7 @@ class Visit:
         until(resting, 15, "She did not come back")
 
     def updates(self):
-        """She offers to repair a plugin that does not load; `klementine update` keeps what a copy changed, and she says what is new"""
+        """She offers to repair a plugin that does not load; `klementine update` and Update in her menu keep what a copy changed, and she says what is new"""
         def git(where, *words):
             done = subprocess.run(["git", "-C", str(where), "-c", "user.name=A person", "-c", "user.email=person@example.invalid", *words],
                                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
@@ -310,7 +312,13 @@ class Visit:
         git(hers, "init", "--quiet", "--initial-branch", "main")
         git(hers, "add", "--all")
         git(hers, "commit", "--quiet", "--message", "first")
-        git(HOME, "clone", "--quiet", str(hers), str(copy))
+        if sys.platform == "win32" or os.environ.get("PERSON_DOWNLOADS"):  # the README: Windows downloads her folder, the others clone her
+            packed = subprocess.run(["git", "-C", str(hers), "archive", "--format=tar", "HEAD"], capture_output=True, check=True).stdout
+            with tarfile.open(fileobj=io.BytesIO(packed)) as files:
+                files.extractall(copy, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+            os.environ["KLEMENTINE_PUBLISHED"] = str(hers)  # where the downloaded folder finds its history
+        else:
+            git(HOME, "clone", "--quiet", str(hers), str(copy))
         log = hers / "CHANGELOG.md"
         write(log, log.read_text("utf-8").replace("## ", "## 9.9.9\n\n- She can juggle.\n\n## ", 1))
         write(hers / "examples/plugins/party_hat.py", (hers / "examples/plugins/party_hat.py").read_text("utf-8") + "# a newer hat\n")
@@ -356,7 +364,27 @@ class Visit:
             raise Broken("The example that was added is still the old one")
         if "This is my newest version" not in told("update").stdout:
             raise Broken("A second update found something again")
+        # And from her menu, with something new again.
+        write(log, log.read_text("utf-8").replace("- She can juggle.", "- She can whistle.\n- She can juggle.", 1))
+        git(hers, "commit", "--quiet", "--all", "--message", "third")
+        her("call")
+        time.sleep(1.5)
+        self.hands.click(*sign("menu"))
+        until(lambda: "bubble: menu" in state(), 5, lambda: f"There is no menu. {state()}")
+        for _ in range(2):  # past a new conversation and the settings
+            self.hands.press("tab")
+        self.hands.press("enter")
+        until(lambda: git(copy, "log", "-1", "--format=%s") == "third", 90,
+              lambda: f"Update in her menu left the copy on {git(copy, 'log', '-1', '--format=%s')!r}. {state()}")
+        time.sleep(4)
+        until(resting, 40, "She did not come back from her menu's update")
+        until(lambda: "bubble: note" in state(), 15, lambda: f"She did not say what is new after her menu's update. {state()}")
+        time.sleep(1)
+        self.hands.picture(PICTURES / "updated-from-her-menu.png")
+        if "A line of my own." not in (copy / "README.md").read_text("utf-8"):
+            raise Broken(f"Update in her menu lost what the copy had changed. git says: {git(copy, 'status', '--short')!r}")
         self.leave()
+        os.environ.pop("KLEMENTINE_PUBLISHED", None)
         shutil.copyfile(SOURCE / "examples/plugins/party_hat.py", added)  # her own checkout knows no newer hat
 
     def comes_with_the_desktop(self):

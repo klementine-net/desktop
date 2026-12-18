@@ -860,6 +860,10 @@ class App:
         if new:
             more = f"\n\nCHANGELOG.md in my folder has {len(new) - NEWS} more." if len(new) > NEWS else ""
             said.insert(0, "**New in me**\n" + "\n".join(f"- {line}" for line in new[:NEWS]) + more)
+        elif self.state.get("updated"):  # her menu's Update restarted her, and CHANGELOG.md names nothing new
+            said.insert(0, "This is my newest version now.")
+        if self.state.get("updated"):
+            self._write_state(updated=False)
         broken = {plugin.name: update.content(plugin.path) for plugin in self.plugins.all.values() if plugin.trouble and plugin.path.exists()}
         fresh = [name for name, stamp in broken.items() if (self.state.get("broken") or {}).get(name) != stamp]
         if examples != (self.state.get("examples") or {}) or broken != (self.state.get("broken") or {}):
@@ -910,7 +914,8 @@ class App:
             elif isinstance(outcome, Problem):
                 self._trouble(outcome)
             elif outcome.changed:
-                self._reload_from_outside()  # after the restart she says what is new
+                self._write_state(updated=True)  # after the restart she says what is new, or that this is her newest version
+                self._reload_from_outside()
             else:
                 self.note("This is my newest version.", "happy", "update")
 

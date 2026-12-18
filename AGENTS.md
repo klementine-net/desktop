@@ -22,7 +22,7 @@ a computer, go to INSTALL.md. If you are her, working on your own source: this i
 | `tray.py` | Her face in the tray and its menu, where she is while she is hidden. |
 | `keys.py` | Her shortcuts on macOS and Windows, where she holds them herself while she runs. |
 | `check.py` | What has to work before `klementine reload` restarts her. |
-| `update.py`, `changes.py`, `CHANGELOG.md` | `klementine update`: her newest version with a copy's own changes on top, and what she says is new afterwards. Every step is git's, there is no model in it, and a step that fails leaves the copy as it was. |
+| `update.py`, `changes.py`, `CHANGELOG.md`, `commit` | `klementine update`: her newest version with a copy's own changes on top, and what she says is new afterwards. Every step is git's, there is no model in it, and a step that fails leaves the copy as it was. A folder that was downloaded (the README's way on Windows) has no `.git`: git wrote its commit into `klementine_desktop/commit` (`.gitattributes`, `export-subst`), and the first update makes it a git copy on that commit. On Windows git is the one of MSYS2, which `klementine.cmd` gets with her other parts. |
 | `doctor.py`, `INSTALL.md` | What she needs from a computer, and how she comes to another one. |
 | `config.toml` | Every setting with its default and its explanation. The only place for defaults. |
 | `icon.svg`, `icon.png` | Her picture among the apps. The second is the first, 256 wide, for macOS and Windows. |
