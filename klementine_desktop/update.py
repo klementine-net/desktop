@@ -47,8 +47,9 @@ def update(source: Path = SOURCE, check: Callable[[], None] | None = None) -> Do
             try:
                 check()
             except Problem as problem:
-                raise Problem("update_broken", "My newest version does not pass its check together with what this copy changed, so this "
-                              f"is still the version from before.\n{problem.detail}") from problem
+                own = " together with what this copy changed" if kept or copy.said("rev-list", "--max-count=1", f"{newest}..{before}") else ""
+                raise Problem("update_broken", f"My newest version does not pass its check{own}, so this is still the version from before.\n"
+                              f"{problem.detail}") from problem
     except BaseException:
         copy.back(before, kept)
         raise

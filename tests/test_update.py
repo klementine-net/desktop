@@ -132,7 +132,16 @@ class GoingBack(Copies):
             self.assertEqual(self.read("a.txt"), "one\nTWO\nthree\n")  # it looks at the new version
             raise Problem("bad_source", "NameError: name 'nod' is not defined")
 
-        self.assertIn("NameError", self.refused("update_broken", check=check))
+        said = self.refused("update_broken", check=check)
+        self.assertIn("NameError", said)
+        self.assertIn("together with what this copy changed", said)
+
+    def test_a_check_that_does_not_pass_in_a_copy_without_changes(self):
+        def check():
+            raise Problem("bad_source", "NameError: name 'nod' is not defined")
+
+        self.assertEqual(self.refused("update_broken", check=check),
+                         "My newest version does not pass its check, so this is still the version from before.\nNameError: name 'nod' is not defined")
 
     def test_whatever_else_happens(self):
         self.write(self.copy, {"b.txt": "x\nmine\n"})
