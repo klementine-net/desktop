@@ -12,6 +12,7 @@ from typing import Callable, NamedTuple
 from .config import SOURCE, data_dir
 from .plugins import NAME, Plugin, Plugins
 from .problem import Problem
+from .update import Copy, content
 
 HERS = ("new", "add", "remove")  # words she keeps for herself
 TRY = "`/add standup Sum up what I committed since yesterday.`"
@@ -110,6 +111,31 @@ def remove(plugins: Plugins, rest: str) -> str:
         shutil.move(plugin.path, kept)
         said = f"Removed. The file is still in {str(kept.parent).replace(str(Path.home()), '~', 1)}."
     plugins.sync()
+    return said
+
+
+def refresh(plugins: Plugins, told: dict[str, str]) -> list[str]:
+    """For when her source may have changed. An example you added and never touched becomes its newer version. One you changed
+    stays, and is named once: `told` keeps which newer version that was. Returns what to tell."""
+    folder, said, copy = plugins.app.config.plugins_dir(), [], None
+    for example in examples():
+        mine, stem = folder / example.path.name, example.path.stem
+        newest = content(example.path)
+        if not mine.is_file() or content(mine) == newest:
+            told.pop(stem, None)
+            continue
+        try:
+            copy = copy or Copy(SOURCE)
+            untouched = content(mine) in copy.earlier(example.path)
+        except Problem:  # without git, or in a folder that is no copy, nobody can tell
+            untouched = False
+        if untouched:
+            mine.write_text(example.path.read_text("utf-8"), "utf-8", newline="\n")
+            told.pop(stem, None)
+            said.append(f"Your {example.name} is my newer one now.")
+        elif told.get(stem) != newest:
+            told[stem] = newest
+            said.append(f"There is a newer {example.name} than yours. Yours has changes of your own, so it stays as it is.")
     return said
 
 

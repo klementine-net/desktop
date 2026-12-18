@@ -13,6 +13,7 @@ from . import system
 from .config import SOURCE, Config, data_dir
 from .problem import Problem
 from .remote import is_there, send
+from .update import check_source, update
 
 HELP = """Klementine. She'll figure it out.
 
@@ -40,6 +41,7 @@ What she runs on:
   klementine /add [NAME]      what there is to add, or add it; /add NAME "WHAT YOU WANT" makes your own
   klementine /remove NAME     take one away
   klementine plugins          every plugin, whether it runs, and what is wrong with it
+  klementine update           get her newest version and restart her into it; what you or she changed in her stays
   klementine reload           check her source and restart her into it
   klementine check            only the check
   klementine doctor [ears]    try out what she needs from this computer; with "ears" also the microphone
@@ -110,8 +112,10 @@ def _act(arguments: list[str]) -> int:
     elif do == "look" and rest:
         return _look(rest)
     elif do in ("check", "reload"):
-        _check()
+        check_source()
         print(send("reload") if do == "reload" else "The source is fine.")
+    elif do == "update":
+        return _update()
     elif do == "doctor":
         from .doctor import doctor
         return doctor(with_ears=rest[:1] == ["ears"])
@@ -170,12 +174,16 @@ def _inside() -> int:
     return App().run()
 
 
-def _check() -> None:
-    done = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1])\n"
-                           "from klementine_desktop.check import check; check()", str(SOURCE)],
-                          capture_output=True, text=True, timeout=120, env={**os.environ, **system.for_windows()}, **system.quietly())
-    if done.returncode:
-        raise Problem("bad_source", (done.stdout + done.stderr).strip()[-4000:])
+def _update() -> int:
+    """Her newest version. The running her restarts into it and says what is new; without her, this does."""
+    done = update(check=check_source)
+    if not done.changed:
+        print(f"This is my newest version, {__version__}.")
+        return 0
+    print("\n".join(["Updated. New in me:" if done.new else "Updated.", *(f"- {line}" for line in done.new)]))
+    if is_there():
+        print(send("reload"))
+    return 0
 
 
 def _look(files: list[str]) -> int:

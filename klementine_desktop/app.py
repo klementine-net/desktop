@@ -22,7 +22,7 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import commands, install, system, voice  # noqa: E402
+from . import changes, commands, install, system, update, voice  # noqa: E402
 from .config import Config, config_dir, config_path, data_dir, write_first_config  # noqa: E402
 from .face import FACES  # noqa: E402
 from .moves import MOVES  # noqa: E402
@@ -36,6 +36,11 @@ from .tray import tray  # noqa: E402
 from .window import Body, Bubble  # noqa: E402
 
 RELOAD = 75  # the exit code that asks the launcher to start her again
+NEWS = 6  # so many lines of what is new she says herself
+REPAIR = ("These plugins of mine don't load: {names}. `klementine plugins` shows why. Repair them. If they broke with an update of "
+          "yours, CHANGELOG.md in your source says what is different for plugins.")
+SORT_OUT = ("`klementine update` stopped and left everything as it was: {why}\nGet your newest version in and keep what the changes of this "
+            "copy were for, then `klementine reload`.")
 NOTE_STAYS = 12  # seconds, or longer when there is more to read
 READS = 15  # characters a second
 YAWNS = 2.2  # seconds from the yawn to sleep
@@ -139,6 +144,7 @@ class App:
         self._yawned = False  # she does it once, and then she sleeps
         self._wander_at = 0.0
         self._reload_wanted = False
+        self._updating, self._broke = False, {}
         self._watched: list[Gio.FileMonitor] = []
         self._settling: dict[str, int] = {}
 
@@ -479,6 +485,8 @@ class App:
             entries.append(("New conversation", self.new_conversation))
             entries += [item for her in self.plugins.running for item in her.menu_items]
         entries.append(("Settings", self.open_settings))
+        if free:
+            entries.append(("Update", self.update))
         if free and not install.is_installed():
             entries.append(("Move in", self.move_in))
         entries += [("Hide", self.hide), ("Quit", self.quit)]
@@ -814,6 +822,7 @@ class App:
                        "You can undo it with `klementine uninstall`.", "Move in", self.move_in)
         else:
             self._get_to_know()
+            self._say_what_changed()
             self._mention_unknown_settings()
             if self._no_keys:
                 self.note(self._no_keys, "sad", "shortcut")
@@ -837,6 +846,74 @@ class App:
     def _look_around(self) -> None:
         self._meeting = True
         self.send(LOOK, back="")
+
+    def _say_what_changed(self) -> None:
+        """After a start, which may be the first one after an update: what is new in her, what became of the examples you
+        added, and which plugins do not load. Each thing once."""
+        examples = dict(self.state.get("examples") or {})
+        said = commands.refresh(self.plugins, examples)
+        self.plugins.sync()
+        now, told = changes.read(), self.data / "told.md"
+        new = changes.new(told.read_text("utf-8"), now) if told.exists() else []
+        if now and (new or not told.exists()):
+            told.write_text(now, "utf-8", newline="\n")
+        if new:
+            more = f"\n\nCHANGELOG.md in my folder has {len(new) - NEWS} more." if len(new) > NEWS else ""
+            said.insert(0, "**New in me**\n" + "\n".join(f"- {line}" for line in new[:NEWS]) + more)
+        broken = {plugin.name: update.content(plugin.path) for plugin in self.plugins.all.values() if plugin.trouble and plugin.path.exists()}
+        fresh = [name for name, stamp in broken.items() if (self.state.get("broken") or {}).get(name) != stamp]
+        if examples != (self.state.get("examples") or {}) or broken != (self.state.get("broken") or {}):
+            self._write_state(examples=examples, broken=broken)
+        if fresh:
+            why = self.plugins.all[fresh[0]].trouble.strip().splitlines()[-1]
+            text = (f"The plugin {fresh[0]} doesn't load: {why}." if len(fresh) == 1
+                    else f"These plugins don't load: {', '.join(fresh)}.")
+            if self._can_think() and self.doing == "nothing" and not self.bubble.get_visible():
+                self._help(f"{text} Shall I repair {'it' if len(fresh) == 1 else 'them'}?", "Repair",
+                           lambda: self.send(REPAIR.format(names=", ".join(fresh)), back=""))
+            else:
+                self.note(f"{text} `klementine plugins` shows all of it.", "sad", "plugins", stays=0)
+        if said:
+            self.note("\n\n".join(said), "happy", "update", stays=0)
+
+    def plugin_broke(self, plugin: Any) -> None:
+        """A plugin that loaded fine failed at its work. She says so once for each version of its file."""
+        stamp = update.content(plugin.path) if plugin.path.exists() else ""
+        if self._broke.get(plugin.name) == stamp:
+            return
+        self._broke[plugin.name] = stamp
+        why = plugin.trouble.strip().splitlines()[-1]
+        self.note(f"The plugin {plugin.name} ran into trouble: {why}. Say “repair {plugin.name}” and I look into it.", "sad",
+                  f"plugin {plugin.name}", stays=0)
+
+    def update(self) -> None:
+        """Her menu's Update: gets her newest version, with what this copy changed on top, and restarts into it. If a change
+        no longer fits, everything is as before, and she offers to sort it out."""
+        if self._updating:
+            return
+        self._updating = True
+        self.note("I'm getting my newest version.", "busy", "update")
+
+        def get() -> Any:
+            try:
+                return update.update(check=update.check_source)
+            except Problem as problem:
+                return problem
+
+        def got(outcome: Any) -> None:
+            self._updating = False
+            self.forget("update")
+            if isinstance(outcome, Problem) and outcome.code in ("update_does_not_fit", "update_broken") and self._can_think():
+                self.motion.show("sad", 2.5)
+                self._help(outcome.detail, "Sort it out", lambda: self.send(SORT_OUT.format(why=outcome.detail), back=""))
+            elif isinstance(outcome, Problem):
+                self._trouble(outcome)
+            elif outcome.changed:
+                self._reload_from_outside()  # after the restart she says what is new
+            else:
+                self.note("This is my newest version.", "happy", "update")
+
+        self.background(Work(get, got, lambda trouble: print(trouble, file=sys.stderr)))
 
     def _mention_unknown_settings(self) -> None:
         if self.config.notes:

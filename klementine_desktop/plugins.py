@@ -275,6 +275,8 @@ def load(app: Any, path: Path) -> Plugin:
     def report(trouble: str) -> None:
         plugin.trouble = trouble
         print(f"plugin {plugin.name}: {trouble}", file=sys.stderr)
+        if plugin.her and hasattr(app, "plugin_broke"):  # it loaded, and broke at work: nobody is looking at it now
+            app.plugin_broke(plugin)
     her = Her(app, plugin.name, report)
     try:
         if path.suffix == ".md":
