@@ -159,9 +159,11 @@ class Copy:
         if kept and kept in stashes:
             self("stash", "drop", "--quiet", f"stash@{{{stashes.index(kept)}}}")
 
-    def earlier(self, path: Path) -> set[str]:
-        """Every content this file ever had here, as git names contents."""
+    def earlier(self, path: Path) -> set[str] | None:
+        """Every content this file ever had here, as git names contents. None when this copy does not have all of its history."""
         done = self("log", "--format=", "--raw", "--no-abbrev", "--", str(path.resolve().relative_to(self.source.resolve()).as_posix()))
+        if done.returncode or self.said("rev-parse", "--is-shallow-repository") != "false":
+            return None
         found = {name for line in done.stdout.splitlines() if line.startswith(":") for name in line.split()[2:4]}
         return {name for name in found if name.strip("0")}
 

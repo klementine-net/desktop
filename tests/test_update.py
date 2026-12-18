@@ -219,28 +219,35 @@ class Examples(Copies):
     def test_one_that_was_never_touched_becomes_the_newer_one(self):
         for old in (b'"""/wave"""\n', b'"""/wave"""\r\n'):
             self.mine.write_bytes(old)
-            told = {}
-            self.assertEqual(commands.refresh(self.plugins, told), ["Your wave is the newer one now."])
-            self.assertEqual((self.mine.read_bytes(), told), (b'"""/wave twice"""\n', {}))
-            self.assertEqual(commands.refresh(self.plugins, told), [])
+            seen = {}
+            self.assertEqual(commands.refresh(self.plugins, seen), ["Your wave is the newer one now."])
+            self.assertEqual((self.mine.read_bytes(), seen), (b'"""/wave twice"""\n', {"wave": content(self.mine)}))
+            self.assertEqual(commands.refresh(self.plugins, seen), [])
 
-    def test_one_with_changes_of_your_own_stays_and_is_named_once(self):
+    def test_one_with_changes_of_your_own_stays_and_is_named_when_there_is_a_newer_one(self):
         self.mine.write_text('"""/wave, the way I like it"""\n')
-        told = {}
-        self.assertIn("There is a newer wave than yours", commands.refresh(self.plugins, told)[0])
-        self.assertEqual(self.mine.read_text(), '"""/wave, the way I like it"""\n')
-        self.assertEqual(commands.refresh(self.plugins, told), [])
+        seen = {}
+        self.assertEqual(commands.refresh(self.plugins, seen), [])  # whether it began as an older one, nobody knows
+        self.assertEqual(commands.refresh(self.plugins, seen), [])
         self.publish("third", {"examples/plugins/wave.py": '"""/wave three times"""\n'})
         update(self.copy)
-        self.assertEqual(len(commands.refresh(self.plugins, told)), 1)  # that is news again
+        self.assertEqual(commands.refresh(self.plugins, seen), ["There is a newer wave than yours. Yours has changes of your own, so it stays as it is."])
+        self.assertEqual(self.mine.read_text(), '"""/wave, the way I like it"""\n')
+        self.assertEqual(commands.refresh(self.plugins, seen), [])
 
-    def test_without_a_history_nothing_is_replaced(self):
+    def test_without_a_history_she_goes_by_what_she_saw_herself(self):
         plain = self.home / "plain"
         shutil.copytree(self.copy, plain, ignore=shutil.ignore_patterns(".git"))
         self.patch(plain)
         self.mine.write_text('"""/wave"""\n')
-        self.assertIn("There is a newer wave than yours", commands.refresh(self.plugins, {})[0])
+        self.assertEqual(commands.refresh(self.plugins, {}), [])  # an older one or a changed one: she can't tell, and says nothing
         self.assertEqual(self.mine.read_text(), '"""/wave"""\n')
+        seen = {"wave": content(self.mine)}  # she saw it when it was the newest
+        self.assertEqual(commands.refresh(self.plugins, seen), ["Your wave is the newer one now."])
+        self.mine.write_text('"""/wave, the way I like it"""\n')
+        (plain / "examples/plugins/wave.py").write_text('"""/wave three times"""\n')
+        self.assertEqual(commands.refresh(self.plugins, seen), ["There is a newer wave than yours. `/remove wave` and then `/add wave` gets it."])
+        self.assertEqual(self.mine.read_text(), '"""/wave, the way I like it"""\n')
 
     def test_nothing_to_say_about_what_is_the_newest_or_was_never_added(self):
         self.assertEqual(commands.refresh(self.plugins, {"wave": "an older answer"}), [])

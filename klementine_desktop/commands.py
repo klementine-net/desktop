@@ -114,28 +114,33 @@ def remove(plugins: Plugins, rest: str) -> str:
     return said
 
 
-def refresh(plugins: Plugins, told: dict[str, str]) -> list[str]:
-    """For when her source may have changed. An example you added and never touched becomes its newer version. One you changed
-    stays, and is named once: `told` keeps which newer version that was. Returns what to tell."""
-    folder, said, copy = plugins.app.config.plugins_dir(), [], None
+def refresh(plugins: Plugins, seen: dict[str, str]) -> list[str]:
+    """For when her source may have changed: brings the examples you added up to date, and returns what to tell. One you
+    never touched becomes its newer version. One you changed stays, and is named when its example changes. `seen` keeps,
+    for each, the example it was last compared with."""
+    folder, said, history = plugins.app.config.plugins_dir(), [], {}
     for example in examples():
         mine, stem = folder / example.path.name, example.path.stem
-        newest = content(example.path)
-        if not mine.is_file() or content(mine) == newest:
-            told.pop(stem, None)
+        if not mine.is_file():
+            seen.pop(stem, None)
             continue
-        try:
-            copy = copy or Copy(SOURCE)
-            untouched = content(mine) in copy.earlier(example.path)
-        except Problem:  # without git, or in a folder that is no copy, nobody can tell
-            untouched = False
-        if untouched:
+        newest, have, before = content(example.path), content(mine), seen.get(stem)
+        seen[stem] = newest
+        if have == newest or before == newest:
+            continue  # it is the newest, or nothing is newer than last time
+        if "earlier" not in history:
+            try:
+                history["earlier"] = Copy(SOURCE).earlier
+            except Problem:  # without git, or in a folder that is no copy
+                history["earlier"] = lambda path: None
+        earlier = history["earlier"](example.path)
+        if have == before or have in (earlier or ()):
             mine.write_text(example.path.read_text("utf-8"), "utf-8", newline="\n")
-            told.pop(stem, None)
             said.append(f"Your {example.name} is the newer one now.")
-        elif told.get(stem) != newest:
-            told[stem] = newest
+        elif before is not None and earlier is not None:
             said.append(f"There is a newer {example.name} than yours. Yours has changes of your own, so it stays as it is.")
+        elif before is not None:
+            said.append(f"There is a newer {example.name} than yours. `/remove {example.name}` and then `/add {example.name}` gets it.")
     return said
 
 

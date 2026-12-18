@@ -297,8 +297,9 @@ class Visit:
                 raise Broken(f"git {' '.join(words)}: {done.stderr[-500:]}")
             return done.stdout.strip()
 
-        def add(path, text):
-            path.write_text(path.read_text("utf-8") + text, encoding="utf-8", newline="\n")
+        def write(path, text):
+            with open(path, "w", encoding="utf-8", newline="\n") as file:  # the Python of a Mac is 3.9, whose write_text knows no newline
+                file.write(text)
 
         self.leave()
         # Her source as it is published, and a person's copy of it: this checkout stays as it is.
@@ -311,10 +312,10 @@ class Visit:
         git(hers, "commit", "--quiet", "--message", "first")
         git(HOME, "clone", "--quiet", str(hers), str(copy))
         log = hers / "CHANGELOG.md"
-        log.write_text(log.read_text("utf-8").replace("## ", "## 9.9.9\n\n- She can juggle.\n\n## ", 1), encoding="utf-8", newline="\n")
-        add(hers / "examples/plugins/party_hat.py", "# a newer hat\n")
+        write(log, log.read_text("utf-8").replace("## ", "## 9.9.9\n\n- She can juggle.\n\n## ", 1))
+        write(hers / "examples/plugins/party_hat.py", (hers / "examples/plugins/party_hat.py").read_text("utf-8") + "# a newer hat\n")
         git(hers, "commit", "--quiet", "--all", "--message", "second")
-        add(copy / "README.md", "\nA line of my own.\n")  # changed and never committed
+        write(copy / "README.md", (copy / "README.md").read_text("utf-8") + "\nA line of my own.\n")  # changed and never committed
         added.parent.mkdir(parents=True, exist_ok=True)
         added.unlink(missing_ok=True)  # the hat would lift her bubble
         broken = CONFIG / "plugins/broken.py"

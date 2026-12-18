@@ -233,11 +233,11 @@ write herself.
 
 ## After an update
 
-`klementine update` gets her newest version. Your plugins are your files, and no update touches them. What they
-call may be different afterwards: she is free to get better, and nothing is kept alive under an old name.
+`klementine update` gets her newest version. What you wrote or changed in your plugin folder stays as it is. What a
+plugin calls may be different afterwards: she is free to get better, and nothing is kept alive under an old name.
 [`CHANGELOG.md`](../CHANGELOG.md) names every such change in a line that starts with *For plugins*. After the
 restart she tells you which plugin no longer loads and offers to repair it, from that line. An example you added
-and never changed becomes its newer version. One you changed stays as it is, and she says that there is a newer one.
+and never changed becomes its newer version. One you changed stays, and she says when there is a newer one.
 
 A plugin runs with your rights and nothing holds it back, like any program you start. Read one you
 got from somebody else before you save it there.

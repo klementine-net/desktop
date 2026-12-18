@@ -904,8 +904,9 @@ class App:
             self._updating = False
             self.forget("update")
             if isinstance(outcome, Problem) and outcome.code in ("update_does_not_fit", "update_broken") and self._can_think():
+                lines = outcome.detail.strip().splitlines()  # of a check that did not pass: what happened, and the traceback's last line
                 self.motion.show("sad", 2.5)
-                self._help(outcome.detail, "Sort it out", lambda: self.send(SORT_OUT.format(why=outcome.detail), back=""))
+                self._help(" ".join(dict.fromkeys([lines[0], lines[-1]])), "Sort it out", lambda: self.send(SORT_OUT.format(why=outcome.detail), back=""))
             elif isinstance(outcome, Problem):
                 self._trouble(outcome)
             elif outcome.changed:
